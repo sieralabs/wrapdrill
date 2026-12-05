@@ -121,7 +121,8 @@ async function cmcGet(endpoint: string, params: Record<string, string>, options:
 
   let body: CmcEnvelope = {};
   try {
-    body = (await response.json()) as CmcEnvelope;
+    const decoded: unknown = await response.json();
+    body = isRecord(decoded) ? decoded : {};
   } catch {
     body = {};
   }
@@ -309,18 +310,42 @@ export async function fetchIssuerRoster(
   options: CmcAdapterOptions = {},
 ): Promise<IssuerRosterEntry[]> {
   const roster: IssuerRosterEntry[] = [];
+  const limit = 250;
+
   for (const issuerId of [...new Set(issuerIds)]) {
-    const body = await cmcGet(CMC_ENDPOINTS.issuer, { issuer_id: String(issuerId) }, options);
-    const data = isRecord(body.data) ? body.data : {};
-    const record =
-      (Array.isArray(data.issuers) ? data.issuers.filter(isRecord)[0] : undefined) ??
-      (isRecord(data.issuer) ? data.issuer : undefined) ??
-      data;
-    const tokens = Array.isArray(record.tokens) ? record.tokens.filter(isRecord) : [];
+    let record: Record<string, unknown> = {};
+    const tokenCryptoIds = new Set<number>();
+
+    for (let start = 1; start <= 25000; start += limit) {
+      const body = await cmcGet(
+        CMC_ENDPOINTS.issuer,
+        { issuer_id: String(issuerId), start: String(start), limit: String(limit) },
+        options,
+      );
+      const data = isRecord(body.data) ? body.data : {};
+      const pageRecord =
+        (Array.isArray(data.issuers) ? data.issuers.filter(isRecord)[0] : undefined) ??
+        (isRecord(data.issuer) ? data.issuer : undefined) ??
+        data;
+      if (start === 1) record = pageRecord;
+
+      const tokens = Array.isArray(pageRecord.tokens) ? pageRecord.tokens.filter(isRecord) : [];
+      for (const token of tokens) {
+        const cryptoId = asNumber(token.crypto_id);
+        if (cryptoId !== null) tokenCryptoIds.add(cryptoId);
+      }
+
+      const hasMore = pageRecord.has_more === true || data.has_more === true;
+      if (!hasMore) break;
+      if (tokens.length === 0) {
+        throw new Error(`CoinMarketCap issuer ${String(issuerId)} reports more token pages but returned an empty page`);
+      }
+    }
+
     roster.push({
       issuerId,
       name: asString(record.name) ?? "Unknown issuer",
-      tokenCryptoIds: tokens.map((token) => asNumber(token.crypto_id)).filter((id): id is number => id !== null),
+      tokenCryptoIds: [...tokenCryptoIds],
       raw: record,
     });
   }

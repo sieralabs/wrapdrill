@@ -162,6 +162,14 @@ describe("CMC adapter", () => {
     });
   });
 
+  it("keeps the HTTP refusal status when the error body is JSON null", async () => {
+    const fetcher = async () => response(429, null, "Too Many Requests");
+
+    await expect(fetchLatestRwaQuotes([2], { apiKey: "test-key", fetcher })).rejects.toMatchObject({
+      refusal: { status: 429 },
+    });
+  });
+
   it("parses the documented single-issuer roster response shape", async () => {
     const fetcher = async () =>
       response(200, {
@@ -188,6 +196,29 @@ describe("CMC adapter", () => {
         tokenCryptoIds: [40238],
       }),
     ]);
+  });
+
+  it("follows issuer token pagination before returning the roster", async () => {
+    const seenUrls: string[] = [];
+    const fetcher = async (url: string) => {
+      seenUrls.push(url);
+      const page = new URL(url).searchParams.get("start");
+      return response(200, {
+        data: {
+          issuer_id: "issuer-a",
+          name: "Paged Issuer",
+          has_more: page === "1",
+          tokens: [{ crypto_id: page === "1" ? 401 : 402, symbol: `T${page}` }],
+        },
+        status: okStatus,
+      });
+    };
+
+    await expect(fetchIssuerRoster(["issuer-a"], { apiKey: "test-key", fetcher })).resolves.toEqual([
+      expect.objectContaining({ tokenCryptoIds: [401, 402] }),
+    ]);
+    expect(seenUrls).toHaveLength(2);
+    expect(new URL(seenUrls[1]).searchParams.get("start")).toBe("251");
   });
 
   it.each([403, 429])("surfaces HTTP %i refusals explicitly", async (status) => {

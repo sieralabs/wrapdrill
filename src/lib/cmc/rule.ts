@@ -126,10 +126,10 @@ function assessCandidate(
   }
   if (candidate.price === null) missing.push("candidate is missing token-level price evidence");
   if (candidate.volume24h === null) missing.push("candidate is missing token-level 24h volume evidence");
-  if (candidate.price !== null && candidate.price <= 0) {
+  if (candidate.price !== null && !(candidate.price > 0)) {
     failures.push("candidate reports a non-positive token-level price");
   }
-  if (candidate.volume24h !== null && candidate.volume24h <= 0) {
+  if (candidate.volume24h !== null && !(candidate.volume24h > 0)) {
     failures.push("candidate reports zero token-level 24h volume");
   }
 
