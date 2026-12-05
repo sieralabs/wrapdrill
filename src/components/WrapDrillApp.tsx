@@ -160,7 +160,8 @@ function validatedStoredWatchlist(value: unknown, assets: RwaAsset[]): Watchlist
       const replacement = defaultWrapper(asset);
       if (!replacement) continue;
       seen.add(rwaId);
-      watchlist.push({ rwaId, chosenCryptoId: replacement.cryptoId, chain: replacement.chain ?? "unknown", held: candidate.held });
+      // A replacement wrapper is not the wrapper the user marked as held.
+      watchlist.push({ rwaId, chosenCryptoId: replacement.cryptoId, chain: replacement.chain ?? "unknown", held: false });
       continue;
     }
     seen.add(rwaId);
