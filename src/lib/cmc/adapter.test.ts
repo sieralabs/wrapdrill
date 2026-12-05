@@ -104,6 +104,37 @@ describe("CMC adapter", () => {
     expect(metadata.get(9002)).toEqual({ contractAddress: "0xdef", chain: "base" });
   });
 
+  it("ignores non-stock assets in quote evidence instead of mislabeling them", () => {
+    const assets = normalizeRwaQuotesResponse({
+      data: {
+        rwa_assets: [
+          {
+            name: "Gold",
+            symbol: "GOLD",
+            rwa_id: 1,
+            asset_type: "commodity",
+            tokens: [],
+          },
+        ],
+      },
+      status: okStatus,
+    });
+
+    expect(assets).toEqual([]);
+  });
+
+  it("surfaces string-valued CMC application error codes", async () => {
+    const fetcher = async () =>
+      response(200, {
+        data: null,
+        status: { error_code: "1006", error_message: "plan does not include this endpoint" },
+      });
+
+    await expect(fetchLatestRwaQuotes([2], { apiKey: "test-key", fetcher })).rejects.toMatchObject({
+      refusal: { status: 1006, message: "plan does not include this endpoint" },
+    });
+  });
+
   it("parses the documented single-issuer roster response shape", async () => {
     const fetcher = async () =>
       response(200, {

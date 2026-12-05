@@ -241,6 +241,17 @@ describe("WrapDrill rule engine", () => {
     expect(result.after.unaffected).toBe(1);
   });
 
+  it("does not treat missing chain metadata as outcome-changing evidence during an issuer-only outage", () => {
+    const result = runDrill(
+      [item({})],
+      [asset({ wrappers: [wrapper({ issuerId: 20, chain: null })] })],
+      { kind: "issuer", id: "10" },
+      { fetchedAt: fixtureFetchedAt },
+    );
+
+    expect(result.exposures[0].verdict).toBe("unaffected");
+  });
+
   it("reports before and after counts and labels one batch fetch time", () => {
     const result = runDrill(fixtureWatchlist, issuerOutageAssets(), issuerOutageFixture, {
       fetchedAt: fixtureFetchedAt,

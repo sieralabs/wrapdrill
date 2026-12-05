@@ -42,7 +42,7 @@ async function runLiveCase(options: CmcAdapterOptions): Promise<DrillResult> {
   const fallback = (await fetchStockMap(options, { limit: 250 })).filter(
     (asset) => asset.hasTokens && !preferredSymbols.has(asset.symbol),
   );
-  const rwas = [...selected, ...fallback].slice(0, 4);
+  const rwas = [...selected, ...fallback].slice(0, 10);
   if (rwas.length < 3) throw new Error("live map returned fewer than three stock RWAs");
 
   const quotes = await fetchAssetsWithEvidence(
@@ -62,6 +62,7 @@ async function runLiveCase(options: CmcAdapterOptions): Promise<DrillResult> {
       };
     });
 
+  if (watchlist.length < 3) throw new Error("live quotes returned fewer than three stock RWAs with token wrappers");
   const firstAsset = quotes.assets.find((asset) => asset.wrappers.length > 0);
   if (!firstAsset) throw new Error("live quotes returned no wrappers");
   return runDrill(watchlist, quotes.assets, {

@@ -33,7 +33,7 @@ export class CmcApiError extends Error {
 
 interface CmcStatus {
   timestamp?: string;
-  error_code?: number;
+  error_code?: number | string;
   error_message?: string | null;
 }
 
@@ -134,11 +134,12 @@ async function cmcGet(endpoint: string, params: Record<string, string>, options:
     });
   }
 
-  if (body.status?.error_code && body.status.error_code !== 0) {
+  const errorCode = Number(body.status?.error_code ?? 0);
+  if (Number.isFinite(errorCode) && errorCode !== 0) {
     throw new CmcApiError({
       endpoint,
-      status: body.status.error_code,
-      message: body.status.error_message || "CoinMarketCap returned an application error",
+      status: errorCode,
+      message: body.status?.error_message || "CoinMarketCap returned an application error",
     });
   }
 
@@ -186,13 +187,15 @@ function normalizeToken(token: Record<string, unknown>): Wrapper {
 }
 
 export function normalizeRwaQuotesResponse(body: CmcEnvelope): RwaAsset[] {
-  return arrayFromData(body.data, "rwa_assets").map((asset) => ({
-    rwaId: requiredNumber(asset.rwa_id, "rwa_id"),
-    name: asString(asset.name) ?? "",
-    symbol: asString(asset.symbol) ?? "",
-    assetType: "stock",
-    wrappers: Array.isArray(asset.tokens) ? asset.tokens.filter(isRecord).map(normalizeToken) : [],
-  }));
+  return arrayFromData(body.data, "rwa_assets")
+    .filter((asset) => asset.asset_type === "stock")
+    .map((asset) => ({
+      rwaId: requiredNumber(asset.rwa_id, "rwa_id"),
+      name: asString(asset.name) ?? "",
+      symbol: asString(asset.symbol) ?? "",
+      assetType: "stock",
+      wrappers: Array.isArray(asset.tokens) ? asset.tokens.filter(isRecord).map(normalizeToken) : [],
+    }));
 }
 
 function unwrapInfoRecord(value: unknown): Record<string, unknown> | null {

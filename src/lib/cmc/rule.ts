@@ -186,12 +186,12 @@ function classifyExposure(
 
   const affected = wrapperFromOutageIssuer(chosen, outage) || wrapperOnOutageChain(chosen, outage);
   if (!affected) {
-    if (!chosen.chain) {
+    if (outage.kind === "chain" && !chosen.chain) {
       return {
         item,
         verdict: "unknown",
         alternative: null,
-        reason: "chosen wrapper is missing documented network metadata, so the outage cannot be ruled out",
+        reason: "chosen wrapper is missing documented network metadata, so the chain outage cannot be ruled out",
         evidence: makeEvidence(item, chosen, fetchedAt, endpoint),
       };
     }
