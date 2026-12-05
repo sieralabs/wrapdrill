@@ -152,7 +152,7 @@ wrapdrill/
 │   └── components.test.ts           # 2 OutcomeSummary component tests
 ├── e2e/wrapdrill.spec.ts            # Live Playwright E2E suite (CMC_API_KEY)
 ├── docs/banner.png                  # Live console screenshot
-├── CAPTIONS.md                      # Under-2-minute demo script
+├── CAPTIONS.md                      # Under-3-minute demo script
 └── Dockerfile                       # Multi-stage node:24-alpine production build
 ```
 
