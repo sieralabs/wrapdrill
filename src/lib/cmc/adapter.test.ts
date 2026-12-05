@@ -1,0 +1,124 @@
+import { describe, expect, it } from "vitest";
+import {
+  CmcApiError,
+  fetchCryptocurrencyPlatformInfo,
+  fetchLatestRwaQuotes,
+  normalizeCryptocurrencyInfoResponse,
+  normalizeRwaQuotesResponse,
+} from "./adapter";
+
+function response(status: number, body: unknown, statusText = ""): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    statusText,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+const okStatus = { timestamp: "2026-03-05T22:43:48.471Z", error_code: 0, error_message: "" };
+
+describe("CMC adapter", () => {
+  it("normalizes the documented RWA quotes response shape", () => {
+    const assets = normalizeRwaQuotesResponse({
+      data: {
+        rwa_assets: [
+          {
+            name: "Nvidia Corp",
+            symbol: "NVDA",
+            rwa_id: 2,
+            asset_type: "stock",
+            tokens: [
+              {
+                crypto_id: 9001,
+                issuer_id: 10,
+                issuer_name: "Ondo Finance",
+                price: 178.42,
+                volume_24h: 1250000,
+              },
+            ],
+          },
+        ],
+      },
+      status: okStatus,
+    });
+
+    expect(assets).toHaveLength(1);
+    expect(assets[0].rwaId).toBe(2);
+    expect(assets[0].wrappers[0]).toMatchObject({
+      cryptoId: 9001,
+      issuerId: 10,
+      issuerName: "Ondo Finance",
+      price: 178.42,
+      volume24h: 1250000,
+      contractAddress: null,
+      chain: null,
+    });
+  });
+
+  it("normalizes platform metadata from keyed and array-valued cryptocurrency/info responses", () => {
+    const metadata = normalizeCryptocurrencyInfoResponse({
+      data: {
+        "9001": {
+          id: 9001,
+          platform: { name: "Ethereum", slug: "ethereum", token_address: "0xabc" },
+        },
+        "9002": [
+          {
+            id: 9002,
+            platform: { name: "Base", slug: "base", token_address: "0xdef" },
+          },
+        ],
+      },
+      status: okStatus,
+    });
+
+    expect(metadata.get(9001)).toEqual({ contractAddress: "0xabc", chain: "ethereum" });
+    expect(metadata.get(9002)).toEqual({ contractAddress: "0xdef", chain: "base" });
+  });
+
+  it.each([403, 429])("surfaces HTTP %i refusals explicitly", async (status) => {
+    const fetcher = async () =>
+      response(status, { status: { error_code: status, error_message: "plan or rate limit refusal" } });
+
+    await expect(fetchLatestRwaQuotes([2], { apiKey: "test-key", fetcher })).rejects.toMatchObject({
+      name: "CmcApiError",
+      refusal: {
+        endpoint: "/v5/real-world-assets/quotes/latest",
+        status,
+        message: "plan or rate limit refusal",
+      },
+    });
+  });
+
+  it("does not silently substitute data when the key is missing", async () => {
+    const fetcher = async () => {
+      throw new Error("fetch must not be called");
+    };
+    const originalKey = process.env.CMC_API_KEY;
+    delete process.env.CMC_API_KEY;
+    try {
+      await expect(fetchLatestRwaQuotes([2], { fetcher })).rejects.toBeInstanceOf(CmcApiError);
+    } finally {
+      if (originalKey) process.env.CMC_API_KEY = originalKey;
+    }
+  });
+
+  it("sends the API key only in the CMC header", async () => {
+    let seenUrl = "";
+    let seenAuthorization = "";
+    let seenCmcHeader = "";
+    const fetcher = async (url: string, init: RequestInit) => {
+      seenUrl = url;
+      const headers = new Headers(init.headers);
+      seenAuthorization = headers.get("authorization") ?? "";
+      seenCmcHeader = headers.get("x-cmc_pro_api_key") ?? "";
+      return response(200, { data: {}, status: okStatus });
+    };
+
+    await fetchCryptocurrencyPlatformInfo([9001], { apiKey: "test-key", fetcher });
+
+    expect(seenUrl).not.toContain("test-key");
+    expect(seenAuthorization).toBe("");
+    expect(seenCmcHeader).toBe("test-key");
+  });
+});
