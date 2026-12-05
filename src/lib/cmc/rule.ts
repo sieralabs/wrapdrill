@@ -88,8 +88,9 @@ function chainEvidenceConflicts(item: WatchlistItem, chosen: Wrapper): boolean {
   return expected !== null && documented !== null && expected !== documented;
 }
 
-function baselineVerdict(asset: RwaAsset | undefined, chosen: Wrapper | undefined): Verdict {
+function baselineVerdict(item: WatchlistItem, asset: RwaAsset | undefined, chosen: Wrapper | undefined): Verdict {
   if (!asset || asset.assetType !== "stock" || !chosen) return "unknown";
+  if (chainEvidenceConflicts(item, chosen)) return "unknown";
   return "unaffected";
 }
 
@@ -189,6 +190,16 @@ function classifyExposure(
     };
   }
 
+  if (!outageActive) {
+    return {
+      item,
+      verdict: "unaffected",
+      alternative: null,
+      reason: "outage switch is off, so no issuer or chain removal is applied",
+      evidence: makeEvidence(item, chosen, fetchedAt, endpoint),
+    };
+  }
+
   if (outage.kind === "issuer" && chosen.issuerId === null) {
     return {
       item,
@@ -199,9 +210,9 @@ function classifyExposure(
     };
   }
 
-  const affected = outageActive && (wrapperFromOutageIssuer(chosen, outage) || wrapperOnOutageChain(chosen, outage));
+  const affected = wrapperFromOutageIssuer(chosen, outage) || wrapperOnOutageChain(chosen, outage);
   if (!affected) {
-    if (outageActive && outage.kind === "chain" && !chosen.chain) {
+    if (outage.kind === "chain" && !chosen.chain) {
       return {
         item,
         verdict: "unknown",
@@ -214,9 +225,7 @@ function classifyExposure(
       item,
       verdict: "unaffected",
       alternative: null,
-      reason: outageActive
-        ? "chosen wrapper is outside the removed issuer and outside the removed chain"
-        : "outage switch is off, so the chosen wrapper remains in service",
+      reason: "chosen wrapper is outside the removed issuer and outside the removed chain",
       evidence: makeEvidence(item, chosen, fetchedAt, endpoint),
     };
   }
@@ -285,7 +294,7 @@ export function runDrill(
   const before = emptyCounts();
   for (const item of watchlist) {
     const asset = findAsset(assets, item.rwaId);
-    addCount(before, baselineVerdict(asset, findChosen(asset, item)));
+    addCount(before, baselineVerdict(item, asset, findChosen(asset, item)));
   }
 
   const exposures = watchlist.map((item) =>

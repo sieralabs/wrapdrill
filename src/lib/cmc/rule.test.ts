@@ -307,4 +307,24 @@ describe("WrapDrill rule engine", () => {
     expect(result.after).toEqual(result.before);
     expect(result.exposures.every((exposure) => exposure.verdict === "unaffected")).toBe(true);
   });
+
+  it("keeps outage-off counts aligned for conflicting chains and outage-specific missing issuer evidence", () => {
+    const conflictingChain = runDrill(
+      [item({ chain: "base" })],
+      [asset({ wrappers: [wrapper({ chain: "ethereum" })] })],
+      { kind: "chain", id: "ethereum" },
+      { active: false, fetchedAt: fixtureFetchedAt },
+    );
+    expect(conflictingChain.exposures[0].verdict).toBe("unknown");
+    expect(conflictingChain.after).toEqual(conflictingChain.before);
+
+    const missingIssuer = runDrill(
+      [item({})],
+      [asset({ wrappers: [wrapper({ issuerId: null })] })],
+      { kind: "issuer", id: "10" },
+      { active: false, fetchedAt: fixtureFetchedAt },
+    );
+    expect(missingIssuer.exposures[0].verdict).toBe("unaffected");
+    expect(missingIssuer.after).toEqual(missingIssuer.before);
+  });
 });
