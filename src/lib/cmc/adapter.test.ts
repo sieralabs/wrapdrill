@@ -132,6 +132,23 @@ describe("CMC adapter", () => {
     expect(metadata.get(9002)).toEqual({ contractAddress: "0xdef", chain: "base" });
   });
 
+  it("rejects malformed wrapper token entries instead of silently discarding candidate evidence", () => {
+    expect(() =>
+      normalizeRwaQuotesResponse({
+        data: {
+          rwa_assets: [
+            {
+              rwa_id: 2,
+              asset_type: "stock",
+              tokens: [null],
+            },
+          ],
+        },
+        status: okStatus,
+      }),
+    ).toThrow("malformed wrapper token entry");
+  });
+
   it("ignores non-stock assets in quote evidence instead of mislabeling them", () => {
     const assets = normalizeRwaQuotesResponse({
       data: {

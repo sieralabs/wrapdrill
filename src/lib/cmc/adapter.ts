@@ -205,7 +205,12 @@ export function normalizeRwaQuotesResponse(body: CmcEnvelope): RwaAsset[] {
       name: asString(asset.name) ?? "",
       symbol: asString(asset.symbol) ?? "",
       assetType: "stock",
-      wrappers: Array.isArray(asset.tokens) ? asset.tokens.filter(isRecord).map(normalizeToken) : [],
+      wrappers: Array.isArray(asset.tokens)
+        ? asset.tokens.map((token) => {
+            if (!isRecord(token)) throw new Error("CoinMarketCap returned a malformed wrapper token entry");
+            return normalizeToken(token);
+          })
+        : [],
     }));
 }
 
