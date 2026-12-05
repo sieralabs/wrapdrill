@@ -1,12 +1,12 @@
 # WrapDrill — by SIERA Labs
 
+![WrapDrill — RWA Outage Continuity Console](docs/banner.png)
+
 [![Live](https://img.shields.io/badge/Live-wrapdrill.sieralabs.com-5eead4)](https://wrapdrill.sieralabs.com)
 [![CI](https://github.com/sieralabs/wrapdrill/actions/workflows/ci.yml/badge.svg)](https://github.com/sieralabs/wrapdrill/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Next.js 15](https://img.shields.io/badge/Next.js-15-black?logo=next.js)](https://nextjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-
-![WrapDrill — RWA Outage Continuity Console](docs/banner.png)
 
 WrapDrill answers one operational question with one switch:
 
