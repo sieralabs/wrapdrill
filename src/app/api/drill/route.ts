@@ -31,12 +31,16 @@ function validWatchlistItem(item: WatchlistItem): boolean {
 }
 
 export async function POST(request: Request) {
-  let body: DrillRequestBody;
+  let parsedBody: unknown;
   try {
-    body = (await request.json()) as DrillRequestBody;
+    parsedBody = await request.json();
   } catch {
     return NextResponse.json({ error: "Invalid JSON request body." }, { status: 400 });
   }
+  if (!parsedBody || typeof parsedBody !== "object" || Array.isArray(parsedBody)) {
+    return NextResponse.json({ error: "Invalid JSON request body." }, { status: 400 });
+  }
+  const body = parsedBody as DrillRequestBody;
 
   if (
     !Array.isArray(body.watchlist) ||
@@ -48,6 +52,13 @@ export async function POST(request: Request) {
   }
   if (!validOutage(body.outage)) {
     return NextResponse.json({ error: "A valid issuer or chain outage is required." }, { status: 400 });
+  }
+  if (
+    body.allowedChains !== undefined &&
+    (!Array.isArray(body.allowedChains) ||
+      !body.allowedChains.every((chain) => typeof chain === "string" && chain.trim().length > 0))
+  ) {
+    return NextResponse.json({ error: "Allowed chains must be non-empty strings." }, { status: 400 });
   }
 
   const market = await loadMarketData();
