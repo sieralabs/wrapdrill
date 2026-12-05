@@ -307,6 +307,18 @@ describe("CMC adapter", () => {
     expect(Date.parse(result.fetchedAt)).not.toBeNaN();
   });
 
+  it("accepts an explicit empty issuer token inventory as complete evidence", async () => {
+    const fetcher = async () =>
+      response(200, {
+        data: { issuer_id: "issuer-a", name: "Empty Issuer", tokens: [] },
+        status: okStatus,
+      });
+
+    await expect(fetchIssuerRoster(["issuer-a"], { apiKey: "test-key", fetcher })).resolves.toEqual([
+      expect.objectContaining({ tokenCryptoIds: [] }),
+    ]);
+  });
+
   it("rejects issuer roster responses that omit usable token inventory evidence", async () => {
     const fetcher = async () => response(200, { data: {}, status: okStatus });
 
