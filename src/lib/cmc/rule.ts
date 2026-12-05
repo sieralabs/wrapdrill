@@ -15,6 +15,7 @@ export interface RuleOptions {
   fetchedAt?: string;
   endpoint?: string;
   allowedChains?: string[];
+  active?: boolean;
 }
 
 type CandidateAssessment =
@@ -87,8 +88,9 @@ function chainEvidenceConflicts(item: WatchlistItem, chosen: Wrapper): boolean {
   return expected !== null && documented !== null && expected !== documented;
 }
 
-function baselineVerdict(asset: RwaAsset | undefined, chosen: Wrapper | undefined): Verdict {
+function baselineVerdict(item: WatchlistItem, asset: RwaAsset | undefined, chosen: Wrapper | undefined): Verdict {
   if (!asset || asset.assetType !== "stock" || !chosen) return "unknown";
+  if (chainEvidenceConflicts(item, chosen)) return "unknown";
   return "unaffected";
 }
 
@@ -150,6 +152,7 @@ function classifyExposure(
   item: WatchlistItem,
   assets: RwaAsset[],
   outage: Outage,
+  outageActive: boolean,
   allowedChains: Set<string> | null,
   fetchedAt: string,
   endpoint: string,
@@ -183,6 +186,16 @@ function classifyExposure(
       verdict: "unknown",
       alternative: null,
       reason: "watchlist chain conflicts with the documented contract platform network",
+      evidence: makeEvidence(item, chosen, fetchedAt, endpoint),
+    };
+  }
+
+  if (!outageActive) {
+    return {
+      item,
+      verdict: "unaffected",
+      alternative: null,
+      reason: "outage switch is off, so no issuer or chain removal is applied",
       evidence: makeEvidence(item, chosen, fetchedAt, endpoint),
     };
   }
@@ -236,7 +249,7 @@ function classifyExposure(
       verdict: "alternative",
       alternative,
       reason: "a different-issuer wrapper shares the CMC underlying ID, has documented contract/network evidence on an unaffected allowed chain, and reports positive price and 24h volume",
-      evidence: makeEvidence(item, alternative, fetchedAt, endpoint),
+      evidence: makeEvidence(item, chosen, fetchedAt, endpoint),
     };
   }
 
@@ -281,11 +294,11 @@ export function runDrill(
   const before = emptyCounts();
   for (const item of watchlist) {
     const asset = findAsset(assets, item.rwaId);
-    addCount(before, baselineVerdict(asset, findChosen(asset, item)));
+    addCount(before, baselineVerdict(item, asset, findChosen(asset, item)));
   }
 
   const exposures = watchlist.map((item) =>
-    classifyExposure(item, assets, outage, allowedChains, fetchedAt, endpoint),
+    classifyExposure(item, assets, outage, options.active !== false, allowedChains, fetchedAt, endpoint),
   );
   const after = emptyCounts();
   for (const exposure of exposures) addCount(after, exposure.verdict);
