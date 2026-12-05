@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CmcApiError,
+  fetchAssetsWithEvidence,
   fetchCryptocurrencyPlatformInfo,
   fetchIssuerRoster,
   fetchLatestRwaQuotes,
@@ -258,6 +259,43 @@ describe("CMC adapter", () => {
     ]);
     expect(seenUrls).toHaveLength(2);
     expect(new URL(seenUrls[1]).searchParams.get("start")).toBe("251");
+  });
+
+  it("uses WrapDrill's local combined-evidence fetch time rather than the provider timestamp", async () => {
+    const providerTimestamp = "2026-03-05T22:43:48.471Z";
+    const fetcher = async (url: string) => {
+      if (url.includes("/v5/real-world-assets/quotes/latest")) {
+        return response(200, {
+          data: {
+            rwa_assets: [
+              {
+                rwa_id: 2,
+                asset_type: "stock",
+                tokens: [{ crypto_id: 9001, issuer_id: 10, price: 1, volume_24h: 1 }],
+              },
+            ],
+          },
+          status: { ...okStatus, timestamp: providerTimestamp },
+        });
+      }
+      return response(200, {
+        data: { "9001": { id: 9001, platform: { slug: "ethereum", token_address: "0xabc" } } },
+        status: { ...okStatus, timestamp: providerTimestamp },
+      });
+    };
+
+    const result = await fetchAssetsWithEvidence([2], { apiKey: "test-key", fetcher });
+
+    expect(result.fetchedAt).not.toBe(providerTimestamp);
+    expect(Date.parse(result.fetchedAt)).not.toBeNaN();
+  });
+
+  it("rejects issuer roster responses that omit usable token inventory evidence", async () => {
+    const fetcher = async () => response(200, { data: {}, status: okStatus });
+
+    await expect(fetchIssuerRoster(["issuer-a"], { apiKey: "test-key", fetcher })).rejects.toThrow(
+      "no usable token inventory",
+    );
   });
 
   it.each([403, 429])("surfaces HTTP %i refusals explicitly", async (status) => {

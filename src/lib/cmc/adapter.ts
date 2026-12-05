@@ -255,7 +255,6 @@ export async function fetchLatestRwaQuotes(rwaIds: number[], options: CmcAdapter
   if (rwaIds.length === 0) return { assets: [], fetchedAt: new Date().toISOString(), endpoint: CMC_ENDPOINTS.rwaQuotesLatest };
   const uniqueIds = [...new Set(rwaIds)];
   const assets: RwaAsset[] = [];
-  let fetchedAt = new Date().toISOString();
 
   for (let start = 0; start < uniqueIds.length; start += 250) {
     const batch = uniqueIds.slice(start, start + 250);
@@ -265,10 +264,9 @@ export async function fetchLatestRwaQuotes(rwaIds: number[], options: CmcAdapter
       options,
     );
     assets.push(...normalizeRwaQuotesResponse(body));
-    fetchedAt = body.status?.timestamp ?? fetchedAt;
   }
 
-  return { assets, fetchedAt, endpoint: CMC_ENDPOINTS.rwaQuotesLatest };
+  return { assets, fetchedAt: new Date().toISOString(), endpoint: CMC_ENDPOINTS.rwaQuotesLatest };
 }
 
 export async function fetchCryptocurrencyPlatformInfo(
@@ -307,7 +305,11 @@ export async function fetchAssetsWithEvidence(rwaIds: number[], options: CmcAdap
   const quotes = await fetchLatestRwaQuotes(rwaIds, options);
   const cryptoIds = quotes.assets.flatMap((asset) => asset.wrappers.map((wrapper) => wrapper.cryptoId));
   const platformInfo = await fetchCryptocurrencyPlatformInfo(cryptoIds, options);
-  return { ...quotes, assets: mergePlatformMetadata(quotes.assets, platformInfo) };
+  return {
+    ...quotes,
+    assets: mergePlatformMetadata(quotes.assets, platformInfo),
+    fetchedAt: new Date().toISOString(),
+  };
 }
 
 export interface IssuerRosterEntry {
@@ -342,7 +344,10 @@ export async function fetchIssuerRoster(
         data;
       if (start === 1) record = pageRecord;
 
-      const tokens = Array.isArray(pageRecord.tokens) ? pageRecord.tokens.filter(isRecord) : [];
+      if (!Array.isArray(pageRecord.tokens)) {
+        throw new Error(`CoinMarketCap issuer ${String(issuerId)} returned no usable token inventory`);
+      }
+      const tokens = pageRecord.tokens.filter(isRecord);
       for (const token of tokens) {
         const cryptoId = asNumber(token.crypto_id);
         if (cryptoId !== null) tokenCryptoIds.add(cryptoId);

@@ -268,18 +268,23 @@ describe("WrapDrill rule engine", () => {
     expect(result.before.unknown).toBe(0);
   });
 
-  it("rejects NaN market values instead of treating them as positive", () => {
-    const chosen = wrapper({ cryptoId: 1, issuerId: 10 });
-    const nanCandidate = wrapper({ cryptoId: 2, issuerId: 20, price: Number.NaN, volume24h: Number.NaN });
-    const result = runDrill(
-      [item({})],
-      [asset({ wrappers: [chosen, nanCandidate] })],
-      { kind: "issuer", id: "10" },
-      { fetchedAt: fixtureFetchedAt },
-    );
+  it.each([
+    ["NaN", Number.NaN],
+    ["positive Infinity", Number.POSITIVE_INFINITY],
+  ])("rejects %s market values instead of treating them as positive", (_label, invalidValue) => {
+    for (const patch of [{ price: invalidValue }, { volume24h: invalidValue }]) {
+      const chosen = wrapper({ cryptoId: 1, issuerId: 10 });
+      const invalidCandidate = wrapper({ cryptoId: 2, issuerId: 20, ...patch });
+      const result = runDrill(
+        [item({})],
+        [asset({ wrappers: [chosen, invalidCandidate] })],
+        { kind: "issuer", id: "10" },
+        { fetchedAt: fixtureFetchedAt },
+      );
 
-    expect(result.exposures[0].verdict).toBe("none");
-    expect(result.exposures[0].reason).toContain("non-positive");
+      expect(result.exposures[0].verdict).toBe("none");
+      expect(result.exposures[0].reason).toMatch(/non-positive|zero token-level/);
+    }
   });
 
   it("reports before and after counts and labels one batch fetch time", () => {
