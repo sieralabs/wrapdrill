@@ -77,6 +77,26 @@ describe("runDrill", () => {
     expect(result.exposures[0].reason).toContain("incomplete");
   });
 
+  it("marks alternatives with unknown networks as unknown rather than none", () => {
+    const assets: RwaAsset[] = [
+      {
+        rwaId: 1,
+        name: "Example Corp",
+        symbol: "EXM",
+        assetType: "stock",
+        wrappers: [
+          { cryptoId: 10, issuerId: 100, issuerName: "Issuer A", contractAddress: "a", chain: "arbitrum", price: 10, volume24h: 1000 },
+          { cryptoId: 11, issuerId: 101, issuerName: "Issuer B", contractAddress: "b", chain: null, price: 11, volume24h: 900 },
+        ],
+      },
+    ];
+    const watchlist: WatchlistItem[] = [{ rwaId: 1, chosenCryptoId: 10, chain: "arbitrum", held: true }];
+    const result = runDrill(assets, watchlist, { kind: "issuer", id: "100" }, true, broadChains, FIXTURE_FETCHED_AT);
+
+    expect(result.exposures[0].verdict).toBe("unknown");
+    expect(result.after.none).toBe(0);
+  });
+
   it("never falls back to ticker identity when the selected wrapper is absent", () => {
     const watchlist: WatchlistItem[] = [{ rwaId: 101, chosenCryptoId: 999999, chain: "arbitrum", held: true }];
     const result = runDrill(fixtureAssets, watchlist, { kind: "issuer", id: "7101" }, true, broadChains, FIXTURE_FETCHED_AT);

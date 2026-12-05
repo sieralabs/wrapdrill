@@ -42,9 +42,13 @@ function outageMatches(wrapper: Wrapper, outage: Outage): boolean {
   return normalize(wrapper.chain) === normalize(outage.id);
 }
 
+function hasKnownChain(wrapper: Wrapper): boolean {
+  return normalize(wrapper.chain).length > 0;
+}
+
 function hasMarketSignal(wrapper: Wrapper): boolean {
   return (
-    wrapper.price !== null && wrapper.volume24h !== null && wrapper.chain !== null && wrapper.contractAddress !== null
+    wrapper.price !== null && wrapper.volume24h !== null && hasKnownChain(wrapper) && wrapper.contractAddress !== null
   );
 }
 
@@ -118,8 +122,10 @@ function evaluateExposure(
     (candidate) => candidate.cryptoId !== wrapper.cryptoId && !outageMatches(candidate, outage),
   );
   const allowed = new Set(allowedChains.map(normalize));
-  const chainAllowed = candidates.filter((candidate) => allowed.has(normalize(candidate.chain)));
-  const verified = chainAllowed
+  const chainEligibleOrUnknown = candidates.filter(
+    (candidate) => !hasKnownChain(candidate) || allowed.has(normalize(candidate.chain)),
+  );
+  const verified = chainEligibleOrUnknown
     .filter(hasMarketSignal)
     .sort((a, b) => (b.volume24h ?? 0) - (a.volume24h ?? 0));
 
@@ -133,7 +139,7 @@ function evaluateExposure(
     };
   }
 
-  if (chainAllowed.length > 0) {
+  if (chainEligibleOrUnknown.length > 0) {
     return {
       item,
       verdict: "unknown",
