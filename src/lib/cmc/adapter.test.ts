@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   CmcApiError,
   fetchCryptocurrencyPlatformInfo,
+  fetchIssuerRoster,
   fetchLatestRwaQuotes,
   normalizeCryptocurrencyInfoResponse,
   normalizeRwaQuotesResponse,
@@ -101,6 +102,34 @@ describe("CMC adapter", () => {
 
     expect(metadata.get(9001)).toEqual({ contractAddress: "0xabc", chain: "ethereum" });
     expect(metadata.get(9002)).toEqual({ contractAddress: "0xdef", chain: "base" });
+  });
+
+  it("parses the documented single-issuer roster response shape", async () => {
+    const fetcher = async () =>
+      response(200, {
+        data: {
+          issuer_id: "6a2d54b697c45356b1a634f4",
+          name: "Backpack",
+          num_tokens: 1,
+          tokens: [
+            {
+              crypto_id: 40238,
+              name: "SpaceX tokenized stock (Backpack)",
+              symbol: "SPCX",
+              rwa_id: 9,
+            },
+          ],
+        },
+        status: okStatus,
+      });
+
+    await expect(fetchIssuerRoster(["6a2d54b697c45356b1a634f4"], { apiKey: "test-key", fetcher })).resolves.toEqual([
+      expect.objectContaining({
+        issuerId: "6a2d54b697c45356b1a634f4",
+        name: "Backpack",
+        tokenCryptoIds: [40238],
+      }),
+    ]);
   });
 
   it.each([403, 429])("surfaces HTTP %i refusals explicitly", async (status) => {

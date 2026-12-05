@@ -310,7 +310,11 @@ export async function fetchIssuerRoster(
   const roster: IssuerRosterEntry[] = [];
   for (const issuerId of [...new Set(issuerIds)]) {
     const body = await cmcGet(CMC_ENDPOINTS.issuer, { issuer_id: String(issuerId) }, options);
-    const record = arrayFromData(body.data, "issuers")[0] ?? (isRecord(body.data) ? body.data : {});
+    const data = isRecord(body.data) ? body.data : {};
+    const record =
+      (Array.isArray(data.issuers) ? data.issuers.filter(isRecord)[0] : undefined) ??
+      (isRecord(data.issuer) ? data.issuer : undefined) ??
+      data;
     const tokens = Array.isArray(record.tokens) ? record.tokens.filter(isRecord) : [];
     roster.push({
       issuerId,
