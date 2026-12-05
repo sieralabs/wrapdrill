@@ -112,12 +112,12 @@ function chainOptionsFor(assets: RwaAsset[]) {
 }
 
 function validatedStoredWatchlist(value: unknown, assets: RwaAsset[]): WatchlistItem[] | null {
-  if (!Array.isArray(value) || value.length < 3 || value.length > 5) return null;
+  if (!Array.isArray(value) || value.length === 0 || value.length > 5) return null;
   const seen = new Set<number>();
   const watchlist: WatchlistItem[] = [];
 
   for (const entry of value) {
-    if (!entry || typeof entry !== "object" || Array.isArray(entry)) return null;
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
     const candidate = entry as Record<string, unknown>;
     if (
       !Number.isInteger(candidate.rwaId) ||
@@ -127,18 +127,28 @@ function validatedStoredWatchlist(value: unknown, assets: RwaAsset[]): Watchlist
       candidate.chain.trim().length > 64 ||
       typeof candidate.held !== "boolean"
     ) {
-      return null;
+      continue;
     }
 
     const rwaId = candidate.rwaId as number;
     const chosenCryptoId = candidate.chosenCryptoId as number;
     const asset = assets.find((item) => item.rwaId === rwaId);
-    if (!asset?.wrappers.some((wrapper) => wrapper.cryptoId === chosenCryptoId) || seen.has(rwaId)) return null;
+    if (!asset?.wrappers.some((wrapper) => wrapper.cryptoId === chosenCryptoId) || seen.has(rwaId)) continue;
     seen.add(rwaId);
     watchlist.push({ rwaId, chosenCryptoId, chain: candidate.chain.trim(), held: candidate.held });
   }
 
-  return watchlist;
+  if (watchlist.length === 0) return null;
+  for (const asset of assets) {
+    if (watchlist.length >= 3) break;
+    if (seen.has(asset.rwaId)) continue;
+    const wrapper = defaultWrapper(asset);
+    if (!wrapper) continue;
+    seen.add(asset.rwaId);
+    watchlist.push({ rwaId: asset.rwaId, chosenCryptoId: wrapper.cryptoId, chain: wrapper.chain ?? "unknown", held: false });
+  }
+
+  return watchlist.length >= 3 ? watchlist : null;
 }
 
 async function responseError(response: Response, fallback: string): Promise<string> {
