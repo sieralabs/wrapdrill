@@ -71,7 +71,8 @@ describe("WrapDrill rule engine", () => {
     expect(nvidia.verdict).toBe("alternative");
     expect(nvidia.alternative?.issuerId).toBe(20);
     expect(nvidia.alternative?.chain).toBe("base");
-    expect(nvidia.evidence.wrapperCryptoId).toBe(9002);
+    expect(nvidia.evidence.wrapperCryptoId).toBe(9001);
+    expect(nvidia.evidence.issuerId).toBe(10);
     expect(nvidia.evidence.price).toBeGreaterThan(0);
     expect(nvidia.evidence.volume24h).toBeGreaterThan(0);
     expect(nvidia.evidence.endpoint).toContain("/v5/real-world-assets/quotes/latest");

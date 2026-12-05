@@ -249,7 +249,7 @@ function classifyExposure(
       verdict: "alternative",
       alternative,
       reason: "a different-issuer wrapper shares the CMC underlying ID, has documented contract/network evidence on an unaffected allowed chain, and reports positive price and 24h volume",
-      evidence: makeEvidence(item, alternative, fetchedAt, endpoint),
+      evidence: makeEvidence(item, chosen, fetchedAt, endpoint),
     };
   }
 
