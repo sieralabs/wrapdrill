@@ -2,9 +2,7 @@
 
 # WrapDrill — by SIERA Labs
 
-<p align="center">
-  <img src="docs/banner.png" alt="WrapDrill — RWA Outage Continuity Console" width="100%" />
-</p>
+https://github.com/user-attachments/assets/19882709-7b87-40ac-9a43-9040e45172c4
 
 <p align="center">
   <a href="https://wrapdrill.sieralabs.com"><img src="https://img.shields.io/badge/Live-wrapdrill.sieralabs.com-5eead4" alt="Live" /></a>
