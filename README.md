@@ -67,7 +67,7 @@ npm test
 npm run test:e2e
 ```
 
-The e2e suite uses Playwright. If Chromium is not managed by Playwright on the machine, point `PLAYWRIGHT_CHROME_PATH` at a local Chrome/Chromium executable.
+The e2e suite uses Playwright and starts its own production server on port 3000, so stop any development server using that port first. If Chromium is not managed by Playwright on the machine, point `PLAYWRIGHT_CHROME_PATH` at a local Chrome/Chromium executable.
 
 ## API feedback note
 
