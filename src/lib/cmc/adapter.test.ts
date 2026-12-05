@@ -229,6 +229,20 @@ describe("CMC adapter", () => {
     expect(redirectMode).toBe("manual");
   });
 
+  it("rejects conflicting token IDs instead of misattributing platform evidence", () => {
+    expect(() =>
+      normalizeCryptocurrencyInfoResponse({
+        data: {
+          "9001": {
+            id: 9002,
+            platform: { slug: "ethereum", token_address: "0xabc" },
+          },
+        },
+        status: okStatus,
+      }),
+    ).toThrow("conflicting token ID evidence");
+  });
+
   it("does not combine a platform network with an unrelated fallback contract address", () => {
     const metadata = normalizeCryptocurrencyInfoResponse({
       data: {

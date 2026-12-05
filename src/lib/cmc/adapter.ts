@@ -226,7 +226,12 @@ export function normalizeCryptocurrencyInfoResponse(body: CmcEnvelope): Map<numb
   for (const [id, raw] of Object.entries(body.data)) {
     const info = unwrapInfoRecord(raw);
     if (!info) continue;
-    const cryptoId = asNumber(info.id) ?? asNumber(id);
+    const keyId = asNumber(id);
+    const explicitId = asNumber(info.id);
+    if (keyId !== null && explicitId !== null && keyId !== explicitId) {
+      throw new Error("CoinMarketCap returned conflicting token ID evidence");
+    }
+    const cryptoId = explicitId ?? keyId;
     if (cryptoId === null) continue;
 
     const platform = isRecord(info.platform) ? info.platform : null;
