@@ -63,11 +63,17 @@ async function runLiveCase(options: CmcAdapterOptions): Promise<DrillResult> {
     });
 
   if (watchlist.length < 3) throw new Error("live quotes returned fewer than three stock RWAs with token wrappers");
-  const firstAsset = quotes.assets.find((asset) => asset.wrappers.length > 0);
-  if (!firstAsset) throw new Error("live quotes returned no wrappers");
+  const outageWrapper = watchlist
+    .map((entry) =>
+      quotes.assets
+        .find((asset) => asset.rwaId === entry.rwaId)
+        ?.wrappers.find((wrapper) => wrapper.cryptoId === entry.chosenCryptoId),
+    )
+    .find((wrapper) => wrapper?.issuerId !== null && wrapper?.issuerId !== undefined);
+  if (!outageWrapper) throw new Error("live quotes returned no chosen wrapper with issuer identity evidence");
   return runDrill(watchlist, quotes.assets, {
     kind: "issuer",
-    id: String(firstAsset.wrappers[0].issuerId),
+    id: String(outageWrapper.issuerId),
   }, {
     fetchedAt: quotes.fetchedAt,
   });
