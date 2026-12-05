@@ -146,5 +146,5 @@ export const fixtureRefusals: CmcRefusal[] = [
 export const endpointFields: Record<string, string[]> = {
   "/v1/cryptocurrency/map": ["id", "name", "symbol", "platform", "token_address", "is_active"],
   "/v2/cryptocurrency/info": ["id", "contract_address", "platform", "urls", "description"],
-  "/v3/cryptocurrency/quotes/latest": ["id", "quote.USD.price", "quote.USD.volume_24h", "last_updated"],
+  "/v3/cryptocurrency/quotes/latest": ["id", "quote[].price", "quote[].volume_24h", "last_updated"],
 };

@@ -24,33 +24,38 @@ Target length: under 2 minutes. Use live data when the adapter lane is merged; i
 
 ## 01:30–01:55 — Sanitized real request and response
 
-“Finally, this is the sanitized live request and response shape behind the drill. The API key remains server-side and is redacted; the response is matched by immutable CoinMarketCap IDs, never by ticker text.”
+“Finally, this is a real keyless public request and response captured for the demo. When a keyed adapter plan is used, the key remains server-side and is redacted; the response is matched by immutable CoinMarketCap IDs, never by ticker text.”
 
 ```http
-GET /public-api/v3/cryptocurrency/quotes/latest?id=<cmc-wrapper-id> HTTP/1.1
+GET /public-api/v3/cryptocurrency/quotes/latest?id=37004 HTTP/1.1
 Host: pro-api.coinmarketcap.com
-X-CMC_PRO_API_KEY: <redacted-when-a-key-is-used>
 ```
 
 ```json
 {
   "data": [
     {
-      "id": "<cmc-wrapper-id>",
-      "symbol": "<response-symbol>",
-      "quote": {
-        "USD": {
-          "price": "<redacted-for-caption>",
-          "volume_24h": "<redacted-for-caption>",
-          "last_updated": "<response-fetch-time>"
+      "id": 37004,
+      "name": "Tesla tokenized stock (xStock)",
+      "symbol": "TSLAX",
+      "last_updated": "2026-12-05T08:42:07.089Z",
+      "quote": [
+        {
+          "id": 2781,
+          "symbol": "USD",
+          "price": 408.9927682968746,
+          "volume_24h": 16728993.018649839,
+          "last_updated": "2026-12-05T08:41:02.000Z"
         }
-      }
+      ]
     }
   ],
   "status": {
-    "timestamp": "<response-time>",
-    "error_code": 0,
-    "error_message": null
+    "timestamp": "2026-12-05T08:42:09.857Z",
+    "error_code": "0",
+    "error_message": "",
+    "elapsed": 5,
+    "credit_count": 1
   }
 }
 ```
