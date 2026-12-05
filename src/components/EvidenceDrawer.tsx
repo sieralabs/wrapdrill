@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import type { CmcRefusal, ExposureResult } from "@/lib/types";
 import { OutcomeBadge } from "./OutcomeSummary";
 
@@ -16,13 +16,47 @@ function Value({ value }: { value: string | number | null }) {
 }
 
 export function EvidenceDrawer({ exposure, endpointFields, refusals, dataMode, assetSymbol, onClose }: EvidenceDrawerProps) {
+  const drawerRef = useRef<HTMLElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+
   useEffect(() => {
     if (!exposure) return;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    closeButtonRef.current?.focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        onClose();
+        return;
+      }
+      if (event.key !== "Tab" || !drawerRef.current) return;
+
+      const focusable = Array.from(
+        drawerRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((element) => element.offsetParent !== null);
+      if (focusable.length === 0) return;
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      const focusIsOutside = !drawerRef.current.contains(active);
+
+      if (event.shiftKey && (active === first || focusIsOutside)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || focusIsOutside)) {
+        event.preventDefault();
+        first.focus();
+      }
     };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      previousFocus?.focus();
+    };
   }, [exposure, onClose]);
 
   if (!exposure) return null;
@@ -36,6 +70,7 @@ export function EvidenceDrawer({ exposure, endpointFields, refusals, dataMode, a
         role="dialog"
         aria-modal="true"
         aria-label="Exposure evidence"
+        ref={drawerRef}
         onClick={(event) => event.stopPropagation()}
       >
         <div className="drawer-header">
@@ -43,7 +78,7 @@ export function EvidenceDrawer({ exposure, endpointFields, refusals, dataMode, a
             <p className="eyebrow">Evidence drawer</p>
             <h2>{assetSymbol ? `${assetSymbol} evidence` : `Underlying ${evidence.underlyingId}`}</h2>
           </div>
-          <button className="ghost-button" type="button" onClick={onClose} aria-label="Close evidence drawer">
+          <button ref={closeButtonRef} className="ghost-button" type="button" onClick={onClose} aria-label="Close evidence drawer">
             ×
           </button>
         </div>

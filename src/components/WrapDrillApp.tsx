@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { fixtureAssets, seededWatchlist } from "@/lib/fixtures";
 import type { CmcRefusal, DrillResult, ExposureResult, OutageKind, WatchlistItem } from "@/lib/types";
 import { EvidenceDrawer } from "./EvidenceDrawer";
@@ -71,6 +71,7 @@ export default function WrapDrillApp() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
+  const closeDrawer = useCallback(() => setSelectedExposure(null), []);
 
   const issuerOptions = useMemo(() => {
     const issuers = new Map<string, string>();
@@ -387,7 +388,7 @@ export default function WrapDrillApp() {
             ? fixtureAssets.find((asset) => asset.rwaId === selectedExposure.item.rwaId)?.symbol
             : undefined
         }
-        onClose={() => setSelectedExposure(null)}
+        onClose={closeDrawer}
       />
     </main>
   );
