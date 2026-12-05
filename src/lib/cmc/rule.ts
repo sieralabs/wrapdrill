@@ -87,9 +87,8 @@ function chainEvidenceConflicts(item: WatchlistItem, chosen: Wrapper): boolean {
   return expected !== null && documented !== null && expected !== documented;
 }
 
-function baselineVerdict(asset: RwaAsset | undefined, chosen: Wrapper | undefined, item: WatchlistItem): Verdict {
+function baselineVerdict(asset: RwaAsset | undefined, chosen: Wrapper | undefined): Verdict {
   if (!asset || asset.assetType !== "stock" || !chosen) return "unknown";
-  if (!chosen.contractAddress || !chosen.chain || chainEvidenceConflicts(item, chosen)) return "unknown";
   return "unaffected";
 }
 
@@ -282,7 +281,7 @@ export function runDrill(
   const before = emptyCounts();
   for (const item of watchlist) {
     const asset = findAsset(assets, item.rwaId);
-    addCount(before, baselineVerdict(asset, findChosen(asset, item), item));
+    addCount(before, baselineVerdict(asset, findChosen(asset, item)));
   }
 
   const exposures = watchlist.map((item) =>

@@ -264,6 +264,8 @@ describe("WrapDrill rule engine", () => {
     );
 
     expect(result.exposures[0].verdict).toBe("unaffected");
+    expect(result.before.unaffected).toBe(1);
+    expect(result.before.unknown).toBe(0);
   });
 
   it("reports before and after counts and labels one batch fetch time", () => {
