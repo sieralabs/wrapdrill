@@ -177,6 +177,61 @@ describe("drill API validation", () => {
     expect(result.exposures[0].evidence.endpoint).toContain("/v5/real-world-assets/quotes/latest");
   });
 
+  it("includes bnb alternatives when allowedChains is omitted", async () => {
+    const bnbAssets: RwaAsset[] = testAssets.map((asset) => ({
+      ...asset,
+      wrappers: [
+        {
+          ...asset.wrappers[0],
+          issuerId: "issuer-backed",
+          issuerName: "Backed Assets",
+          chain: "ethereum",
+          contractAddress: `${asset.wrappers[0].contractAddress}-ethereum`,
+          price: 100,
+          volume24h: 1_000_000,
+        },
+        {
+          ...asset.wrappers[1],
+          issuerId: "issuer-ondo",
+          issuerName: "Ondo Assets",
+          chain: "bnb",
+          contractAddress: `${asset.wrappers[1].contractAddress}-bnb`,
+          price: 101,
+          volume24h: 2_000_000,
+        },
+      ],
+    }));
+    mockedLoadMarketData.mockResolvedValueOnce({
+      assets: bnbAssets,
+      fetchedAt: "2026-12-05T10:35:00.000Z",
+      mode: "live",
+      refusals: [],
+      fields: { [EVIDENCE_ENDPOINT]: ["rwa_id"] },
+    });
+
+    const response = await POST(
+      requestFor({
+        watchlist: bnbAssets.map((asset) => ({
+          rwaId: asset.rwaId,
+          chosenCryptoId: asset.wrappers[0].cryptoId,
+          chain: "ethereum",
+          held: true,
+        })),
+        outage: { kind: "issuer", id: "issuer-backed" },
+        active: true,
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    const result = await response.json();
+    expect(result.after.alternative).toBe(3);
+    expect(result.exposures.map((exposure: { alternative: { chain: string | null } | null }) => exposure.alternative?.chain)).toEqual([
+      "bnb",
+      "bnb",
+      "bnb",
+    ]);
+  });
+
   it("returns a live-data error without exposing the API key", async () => {
     mockedLoadMarketData.mockRejectedValue(
       new CmcApiError({ endpoint: "/v5/real-world-assets/quotes/latest", status: 429, message: "rate limited" }),
