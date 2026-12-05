@@ -1,1 +1,30 @@
-{"dependencies":{"next":"^15.0.0","react":"^19.0.0","react-dom":"^19.0.0"},"devDependencies":{"@playwright/test":"^1.65.2","@types/node":"^22.0.0","@types/react":"^19.0.0","@types/react-dom":"^19.0.0","@vitejs/plugin-react":"^6.3.1","typescript":"^5.7.0","vitest":"^5.1.2"},"name":"wrapdrill","private":true,"scripts":{"build":"next build","dev":"next dev","lint":"next lint","start":"next start","test":"vitest run --passWithNoTests tests","test:watch":"vitest","test:e2e":"playwright test"},"version":"0.1.0"}
+{
+  "dependencies": {
+    "next": "^15.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "tsx": "^4.20.6",
+    "typescript": "^5.7.0",
+    "vitest": "^5.1.2"
+  },
+  "name": "wrapdrill",
+  "private": true,
+  "scripts": {
+    "build": "next build",
+    "dev": "next dev",
+    "lint": "next lint",
+    "start": "next start",
+    "test": "vitest run --passWithNoTests tests src",
+    "test:watch": "vitest tests src",
+    "test:e2e": "playwright test",
+    "demo": "tsx src/lib/cmc/cli.ts"
+  },
+  "version": "0.1.0"
+}
