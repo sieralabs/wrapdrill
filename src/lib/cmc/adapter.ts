@@ -167,11 +167,9 @@ export function normalizeRwaMapResponse(body: CmcEnvelope): RwaMapEntry[] {
     }));
 }
 
-function normalizeIssuerId(value: unknown): number | string {
+function normalizeIssuerId(value: unknown): number | string | null {
   if (typeof value === "number" && Number.isFinite(value)) return value;
-  const opaque = asString(value);
-  if (opaque) return opaque;
-  throw new Error("CoinMarketCap response is missing tokens[].issuer_id");
+  return asString(value);
 }
 
 function normalizeToken(token: Record<string, unknown>): Wrapper {

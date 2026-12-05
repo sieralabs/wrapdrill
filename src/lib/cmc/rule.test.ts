@@ -241,6 +241,20 @@ describe("WrapDrill rule engine", () => {
     expect(result.after.unaffected).toBe(1);
   });
 
+  it("returns unknown when issuer identity evidence is missing", () => {
+    const chosen = wrapper({ cryptoId: 1, issuerId: null });
+    const missingIssuerCandidate = wrapper({ cryptoId: 2, issuerId: null });
+    const result = runDrill(
+      [item({})],
+      [asset({ wrappers: [chosen, missingIssuerCandidate] })],
+      { kind: "issuer", id: "10" },
+      { fetchedAt: fixtureFetchedAt },
+    );
+
+    expect(result.exposures[0].verdict).toBe("unknown");
+    expect(result.exposures[0].reason).toContain("issuer identity evidence");
+  });
+
   it("does not treat missing chain metadata as outcome-changing evidence during an issuer-only outage", () => {
     const result = runDrill(
       [item({})],

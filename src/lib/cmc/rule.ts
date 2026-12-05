@@ -30,12 +30,12 @@ function canonicalIssuerId(id: number | string): string {
   return String(id).trim().toLowerCase();
 }
 
-function sameOutageId(id: number | string, outageId: string): boolean {
-  return canonicalIssuerId(id) === canonicalIssuerId(outageId);
+function sameOutageId(id: number | string | null, outageId: string): boolean {
+  return id !== null && canonicalIssuerId(id) === canonicalIssuerId(outageId);
 }
 
-function sameIssuer(left: number | string, right: number | string): boolean {
-  return canonicalIssuerId(left) === canonicalIssuerId(right);
+function sameIssuer(left: number | string | null, right: number | string | null): boolean {
+  return left !== null && right !== null && canonicalIssuerId(left) === canonicalIssuerId(right);
 }
 
 function wrapperOnOutageChain(wrapper: Wrapper, outage: Outage): boolean {
@@ -63,7 +63,7 @@ function makeEvidence(
   return {
     underlyingId: item.rwaId,
     wrapperCryptoId: subject?.cryptoId ?? item.chosenCryptoId,
-    issuerId: subject?.issuerId ?? -1,
+    issuerId: subject?.issuerId ?? null,
     contractAddress: subject?.contractAddress ?? null,
     chain: subject?.chain ?? null,
     price: subject?.price ?? null,
@@ -112,6 +112,10 @@ function assessCandidate(
   const chain = normalizeChain(candidate.chain);
   const missing: string[] = [];
   const failures: string[] = [];
+
+  if (candidate.issuerId === null || chosen.issuerId === null) {
+    missing.push("candidate or chosen wrapper is missing issuer identity evidence");
+  }
 
   if (!chain) missing.push("candidate is missing documented platform network metadata");
   if (!candidate.contractAddress) missing.push("candidate is missing a documented contract address");
@@ -180,6 +184,16 @@ function classifyExposure(
       verdict: "unknown",
       alternative: null,
       reason: "watchlist chain conflicts with the documented contract platform network",
+      evidence: makeEvidence(item, chosen, fetchedAt, endpoint),
+    };
+  }
+
+  if (outage.kind === "issuer" && chosen.issuerId === null) {
+    return {
+      item,
+      verdict: "unknown",
+      alternative: null,
+      reason: "chosen wrapper is missing issuer identity evidence, so the issuer outage cannot be ruled out",
       evidence: makeEvidence(item, chosen, fetchedAt, endpoint),
     };
   }

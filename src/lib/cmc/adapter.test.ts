@@ -83,6 +83,33 @@ describe("CMC adapter", () => {
     expect(assets[0].wrappers[0].issuerId).toBe("68904c24aaaa55bb91a634f4");
   });
 
+  it("preserves missing issuer IDs as missing evidence instead of aborting normalization", () => {
+    const assets = normalizeRwaQuotesResponse({
+      data: {
+        rwa_assets: [
+          {
+            name: "Nvidia Corp",
+            symbol: "NVDA",
+            rwa_id: 2,
+            asset_type: "stock",
+            tokens: [
+              {
+                crypto_id: 9001,
+                issuer_id: null,
+                issuer_name: null,
+                price: 178.42,
+                volume_24h: 1250000,
+              },
+            ],
+          },
+        ],
+      },
+      status: okStatus,
+    });
+
+    expect(assets[0].wrappers[0].issuerId).toBeNull();
+  });
+
   it("normalizes platform metadata from keyed and array-valued cryptocurrency/info responses", () => {
     const metadata = normalizeCryptocurrencyInfoResponse({
       data: {
