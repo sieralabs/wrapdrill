@@ -132,7 +132,7 @@ export function EvidenceDrawer({ exposure, endpointFields, refusals, dataMode, a
           <div className="drawer-section alternative-box">
             <h3>Alternative wrapper</h3>
             <p>
-              {exposure.alternative.issuerName} · crypto ID {exposure.alternative.cryptoId} · {exposure.alternative.chain}
+              {exposure.alternative.issuerName} · issuer ID {exposure.alternative.issuerId} · crypto ID {exposure.alternative.cryptoId} · {exposure.alternative.chain}
             </p>
             <p className="mono">{exposure.alternative.contractAddress ?? "contract not provided"}</p>
             <p>

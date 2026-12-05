@@ -105,6 +105,8 @@ export default function WrapDrillApp() {
     if (!hydrated) return;
     const outage = { kind: outageKind, id: outageKind === "issuer" ? issuerOutage : chainOutage };
     writeStoredSettings({ watchlist, issuerOutage, chainOutage, outageKind, outageActive, profile });
+    setResult(null);
+    setSelectedExposure(null);
 
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
@@ -272,6 +274,7 @@ export default function WrapDrillApp() {
                 <button
                   type="button"
                   className={outageKind === kind ? "active" : ""}
+                  aria-pressed={outageKind === kind}
                   onClick={() => setOutageKind(kind)}
                   key={kind}
                 >
@@ -323,7 +326,7 @@ export default function WrapDrillApp() {
             <h3>Allowed-chain profile</h3>
             <div className="profile-buttons">
               {(Object.keys(profiles) as ChainProfile[]).map((key) => (
-                <button type="button" key={key} className={profile === key ? "active" : ""} onClick={() => setProfile(key)}>
+                <button type="button" key={key} className={profile === key ? "active" : ""} aria-pressed={profile === key} onClick={() => setProfile(key)}>
                   {profiles[key].label}
                 </button>
               ))}
