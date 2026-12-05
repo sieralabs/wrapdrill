@@ -26,7 +26,7 @@ function normalizeChain(chain: string | null | undefined): string | null {
   return chain && chain.trim() !== "" ? chain.trim().toLowerCase() : null;
 }
 
-function sameOutageId(id: number, outageId: string): boolean {
+function sameOutageId(id: number | string, outageId: string): boolean {
   return String(id) === outageId.trim();
 }
 

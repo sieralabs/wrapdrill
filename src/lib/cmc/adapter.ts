@@ -166,10 +166,17 @@ export function normalizeRwaMapResponse(body: CmcEnvelope): RwaMapEntry[] {
     }));
 }
 
+function normalizeIssuerId(value: unknown): number | string {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  const opaque = asString(value);
+  if (opaque) return opaque;
+  throw new Error("CoinMarketCap response is missing tokens[].issuer_id");
+}
+
 function normalizeToken(token: Record<string, unknown>): Wrapper {
   return {
     cryptoId: requiredNumber(token.crypto_id, "tokens[].crypto_id"),
-    issuerId: requiredNumber(token.issuer_id, "tokens[].issuer_id"),
+    issuerId: normalizeIssuerId(token.issuer_id),
     issuerName: asString(token.issuer_name) ?? "Unknown issuer",
     contractAddress: null,
     chain: null,
@@ -280,13 +287,16 @@ export async function fetchAssetsWithEvidence(rwaIds: number[], options: CmcAdap
 }
 
 export interface IssuerRosterEntry {
-  issuerId: number;
+  issuerId: number | string;
   name: string;
   tokenCryptoIds: number[];
   raw: unknown;
 }
 
-export async function fetchIssuerRoster(issuerIds: number[], options: CmcAdapterOptions = {}): Promise<IssuerRosterEntry[]> {
+export async function fetchIssuerRoster(
+  issuerIds: Array<number | string>,
+  options: CmcAdapterOptions = {},
+): Promise<IssuerRosterEntry[]> {
   const roster: IssuerRosterEntry[] = [];
   for (const issuerId of [...new Set(issuerIds)]) {
     const body = await cmcGet(CMC_ENDPOINTS.issuer, { issuer_id: String(issuerId) }, options);

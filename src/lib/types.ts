@@ -6,7 +6,7 @@ export type AssetType = "stock";
 
 export interface Wrapper {
   cryptoId: number;
-  issuerId: number;
+  issuerId: number | string;
   issuerName: string;
   contractAddress: string | null;
   chain: string | null;
@@ -41,7 +41,7 @@ export type Verdict = "unaffected" | "alternative" | "none" | "unknown";
 export interface ExposureEvidence {
   underlyingId: number;
   wrapperCryptoId: number;
-  issuerId: number;
+  issuerId: number | string;
   contractAddress: string | null;
   chain: string | null;
   price: number | null;

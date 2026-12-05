@@ -55,6 +55,33 @@ describe("CMC adapter", () => {
     });
   });
 
+  it("preserves opaque hexadecimal issuer IDs returned by the live RWA API", () => {
+    const assets = normalizeRwaQuotesResponse({
+      data: {
+        rwa_assets: [
+          {
+            name: "Nvidia Corp",
+            symbol: "NVDA",
+            rwa_id: 2,
+            asset_type: "stock",
+            tokens: [
+              {
+                crypto_id: 9001,
+                issuer_id: "68904c24aaaa55bb91a634f4",
+                issuer_name: "Paxos",
+                price: 178.42,
+                volume_24h: 1250000,
+              },
+            ],
+          },
+        ],
+      },
+      status: okStatus,
+    });
+
+    expect(assets[0].wrappers[0].issuerId).toBe("68904c24aaaa55bb91a634f4");
+  });
+
   it("normalizes platform metadata from keyed and array-valued cryptocurrency/info responses", () => {
     const metadata = normalizeCryptocurrencyInfoResponse({
       data: {
