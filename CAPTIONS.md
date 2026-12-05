@@ -6,9 +6,9 @@ Target length: under 2 minutes. Use live data when the adapter lane is merged; i
 
 “WrapDrill answers one resilience question: if one issuer or chain goes down, which tokenised-stock exposures still have a CoinMarketCap-tracked alternative? This seeded profile has five equities, each with a held or planned wrapper and chain. There is no login, no wallet, and no balance input.”
 
-## 00:12–00:28 — Flip the switch on live data
+## 00:12–00:28 — Flip the outage switch
 
-“I remove one issuer with this single outage switch. The before and after counts change immediately: unaffected, alternative found, none found, and unknown. Holes are shown first, so the exposure with no surviving wrapper is impossible to miss.”
+“With the fixture label visible, I first reset the switch off, then turn it on to remove one issuer. The before and after counts change immediately: unaffected, alternative found, none found, and unknown. Holes are shown first, so the exposure with no surviving wrapper is impossible to miss.”
 
 ## 00:28–00:48 — Compare allowed-chain profiles
 
@@ -16,7 +16,7 @@ Target length: under 2 minutes. Use live data when the adapter lane is merged; i
 
 ## 00:48–01:12 — Open an alternative’s evidence
 
-“For this exposure, WrapDrill found an alternative. The evidence drawer shows the underlying ID, wrapper crypto ID, issuer ID, contract, network, price and volume signals, the exact endpoint, response fields, and the fetch time — explicitly labeled as fetch time.”
+“For this exposure, WrapDrill found an alternative. The main evidence grid describes the selected wrapper: underlying ID, wrapper crypto ID, issuer ID, contract, network, price and volume signals, exact endpoint, response fields, and fetch time — explicitly labeled as fetch time. The alternative box separately identifies the surviving wrapper’s issuer ID, crypto ID, contract, network, and market signals.”
 
 ## 01:12–01:30 — Unsupported or unknown case
 

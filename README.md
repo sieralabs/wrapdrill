@@ -61,6 +61,7 @@ npm run dev
 ## Verify
 
 ```bash
+npx playwright install chromium
 npm run build
 npm test
 npm run test:e2e
