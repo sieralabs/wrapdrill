@@ -264,6 +264,7 @@ export default function WrapDrillApp() {
     if (!hydrated) return;
     setResult(null);
     setSelectedExposure(null);
+    setLoading(false);
 
     const outageId = outageKind === "issuer" ? issuerOutage : chainOutage;
     if (watchlist.length < 3 || !outageId) return;
