@@ -100,6 +100,10 @@ export function EvidenceDrawer({ exposure, endpointFields, refusals, dataMode, a
               {exposure.alternative.issuerName} · crypto ID {exposure.alternative.cryptoId} · {exposure.alternative.chain}
             </p>
             <p className="mono">{exposure.alternative.contractAddress ?? "contract not provided"}</p>
+            <p>
+              Price signal {exposure.alternative.price === null ? "not provided" : `$${exposure.alternative.price.toFixed(2)}`} · 24h volume signal{" "}
+              {exposure.alternative.volume24h === null ? "not provided" : `$${exposure.alternative.volume24h.toLocaleString()}`}
+            </p>
           </div>
         )}
 
