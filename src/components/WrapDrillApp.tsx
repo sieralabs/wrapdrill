@@ -261,12 +261,14 @@ export default function WrapDrillApp() {
   }, []);
 
   useEffect(() => {
-    const outageId = outageKind === "issuer" ? issuerOutage : chainOutage;
-    if (!hydrated || watchlist.length < 3 || !outageId) return;
-    const outage = { kind: outageKind, id: outageId };
-    writeStoredSettings({ watchlist, issuerOutage, chainOutage, outageKind, outageActive, profile });
+    if (!hydrated) return;
     setResult(null);
     setSelectedExposure(null);
+
+    const outageId = outageKind === "issuer" ? issuerOutage : chainOutage;
+    if (watchlist.length < 3 || !outageId) return;
+    const outage = { kind: outageKind, id: outageId };
+    writeStoredSettings({ watchlist, issuerOutage, chainOutage, outageKind, outageActive, profile });
 
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
