@@ -198,6 +198,34 @@ describe("CMC adapter", () => {
     ]);
   });
 
+  it("uses manual redirects so credentials are not forwarded cross-origin", async () => {
+    let redirectMode = "";
+    const fetcher = async (_url: string, init: RequestInit) => {
+      redirectMode = init.redirect ?? "";
+      return response(307, { status: { error_code: 0, error_message: "" } });
+    };
+
+    await expect(fetchLatestRwaQuotes([2], { apiKey: "test-key", fetcher })).rejects.toMatchObject({
+      refusal: { status: 307 },
+    });
+    expect(redirectMode).toBe("manual");
+  });
+
+  it("does not combine a platform network with an unrelated fallback contract address", () => {
+    const metadata = normalizeCryptocurrencyInfoResponse({
+      data: {
+        "9001": {
+          id: 9001,
+          contract_address: "0xunrelated",
+          platform: { name: "Ethereum", slug: "ethereum", token_address: null },
+        },
+      },
+      status: okStatus,
+    });
+
+    expect(metadata.get(9001)).toEqual({ contractAddress: null, chain: "ethereum" });
+  });
+
   it("surfaces malformed successful envelopes instead of fabricating empty evidence", async () => {
     const fetcher = async () => response(200, null);
 

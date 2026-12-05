@@ -110,6 +110,8 @@ async function cmcGet(endpoint: string, params: Record<string, string>, options:
         Accept: "application/json",
         "X-CMC_PRO_API_KEY": apiKey,
       },
+      redirect: "manual",
+      signal: AbortSignal.timeout(10_000),
     });
   } catch (error) {
     throw new CmcApiError({
@@ -223,10 +225,10 @@ export function normalizeCryptocurrencyInfoResponse(body: CmcEnvelope): Map<numb
     if (cryptoId === null) continue;
 
     const platform = isRecord(info.platform) ? info.platform : null;
-    const contractAddress =
-      asString(platform?.token_address) ??
+    const fallbackContractAddress =
       (Array.isArray(info.contract_address) ? asString(info.contract_address[0]) : null) ??
       asString(info.contract_address);
+    const contractAddress = platform ? asString(platform.token_address) : fallbackContractAddress;
     const chain = normalizeChain(platform?.slug ?? platform?.name);
     result.set(cryptoId, { contractAddress, chain });
   }
@@ -325,6 +327,7 @@ export async function fetchIssuerRoster(
   for (const issuerId of [...new Set(issuerIds)]) {
     let record: Record<string, unknown> = {};
     const tokenCryptoIds = new Set<number>();
+    let hasMore = false;
 
     for (let start = 1; start <= 25000; start += limit) {
       const body = await cmcGet(
@@ -345,11 +348,15 @@ export async function fetchIssuerRoster(
         if (cryptoId !== null) tokenCryptoIds.add(cryptoId);
       }
 
-      const hasMore = pageRecord.has_more === true || data.has_more === true;
+      hasMore = pageRecord.has_more === true || data.has_more === true;
       if (!hasMore) break;
       if (tokens.length === 0) {
         throw new Error(`CoinMarketCap issuer ${String(issuerId)} reports more token pages but returned an empty page`);
       }
+    }
+
+    if (hasMore) {
+      throw new Error(`CoinMarketCap issuer ${String(issuerId)} exceeded the issuer token pagination safety cap`);
     }
 
     roster.push({
