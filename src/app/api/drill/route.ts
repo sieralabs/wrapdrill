@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { runDrill } from "@/lib/drill";
+import { CmcApiError } from "@/lib/cmc/adapter";
+import { runDrill } from "@/lib/cmc/rule";
 import { loadMarketData } from "@/lib/cmcData";
 import type { Outage, WatchlistItem } from "@/lib/types";
 
@@ -7,7 +8,7 @@ const MAX_BODY_BYTES = 10_000;
 const MAX_ALLOWED_CHAINS = 32;
 const MAX_CHAIN_LENGTH = 64;
 const MAX_OUTAGE_ID_LENGTH = 128;
-const DEFAULT_ALLOWED_CHAINS = ["ethereum", "arbitrum", "base", "polygon", "bsc"];
+const DEFAULT_ALLOWED_CHAINS = ["ethereum", "arbitrum", "base", "polygon", "bsc", "solana", "hyperliquid"];
 
 interface DrillRequestBody {
   watchlist?: WatchlistItem[];
@@ -118,13 +119,31 @@ export async function POST(request: Request) {
   const outage: Outage = { kind: outageInput.kind, id: outageInput.id.trim() };
   const allowedChains = body.allowedChains?.map((chain) => chain.trim()) ?? DEFAULT_ALLOWED_CHAINS;
 
-  const market = await loadMarketData();
-  const result = runDrill(market.assets, watchlist, outage, body.active !== false, allowedChains, market.fetchedAt);
+  try {
+    const market = await loadMarketData();
+    const result = runDrill(watchlist, market.assets, outage, {
+      active: body.active !== false,
+      allowedChains,
+      fetchedAt: market.fetchedAt,
+    });
 
-  return NextResponse.json({
-    ...result,
-    dataMode: market.mode,
-    refusals: market.refusals,
-    endpointFields: market.fields,
-  });
+    return NextResponse.json(
+      {
+        ...result,
+        dataMode: market.mode,
+        refusals: market.refusals,
+        endpointFields: market.fields,
+      },
+      { headers: { "cache-control": "no-store" } },
+    );
+  } catch (error) {
+    if (error instanceof CmcApiError) {
+      const status = error.refusal.status === 0 && error.refusal.message.includes("CMC_API_KEY") ? 503 : 502;
+      return NextResponse.json({ error: error.message, refusal: error.refusal }, { status });
+    }
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Live CoinMarketCap evidence could not be loaded." },
+      { status: 502 },
+    );
+  }
 }

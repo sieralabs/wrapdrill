@@ -15,6 +15,7 @@ export interface RuleOptions {
   fetchedAt?: string;
   endpoint?: string;
   allowedChains?: string[];
+  active?: boolean;
 }
 
 type CandidateAssessment =
@@ -150,6 +151,7 @@ function classifyExposure(
   item: WatchlistItem,
   assets: RwaAsset[],
   outage: Outage,
+  outageActive: boolean,
   allowedChains: Set<string> | null,
   fetchedAt: string,
   endpoint: string,
@@ -197,9 +199,9 @@ function classifyExposure(
     };
   }
 
-  const affected = wrapperFromOutageIssuer(chosen, outage) || wrapperOnOutageChain(chosen, outage);
+  const affected = outageActive && (wrapperFromOutageIssuer(chosen, outage) || wrapperOnOutageChain(chosen, outage));
   if (!affected) {
-    if (outage.kind === "chain" && !chosen.chain) {
+    if (outageActive && outage.kind === "chain" && !chosen.chain) {
       return {
         item,
         verdict: "unknown",
@@ -212,7 +214,9 @@ function classifyExposure(
       item,
       verdict: "unaffected",
       alternative: null,
-      reason: "chosen wrapper is outside the removed issuer and outside the removed chain",
+      reason: outageActive
+        ? "chosen wrapper is outside the removed issuer and outside the removed chain"
+        : "outage switch is off, so the chosen wrapper remains in service",
       evidence: makeEvidence(item, chosen, fetchedAt, endpoint),
     };
   }
@@ -285,7 +289,7 @@ export function runDrill(
   }
 
   const exposures = watchlist.map((item) =>
-    classifyExposure(item, assets, outage, allowedChains, fetchedAt, endpoint),
+    classifyExposure(item, assets, outage, options.active !== false, allowedChains, fetchedAt, endpoint),
   );
   const after = emptyCounts();
   for (const exposure of exposures) addCount(after, exposure.verdict);

@@ -297,4 +297,14 @@ describe("WrapDrill rule engine", () => {
     expect(new Set(result.exposures.map((exposure) => exposure.evidence.fetchedAt)).size).toBe(1);
     expect(result.fetchedAt).toBe(fixtureFetchedAt);
   });
+
+  it("keeps after counts at the baseline when the outage switch is off", () => {
+    const result = runDrill(fixtureWatchlist, issuerOutageAssets(), issuerOutageFixture, {
+      active: false,
+      fetchedAt: fixtureFetchedAt,
+    });
+
+    expect(result.after).toEqual(result.before);
+    expect(result.exposures.every((exposure) => exposure.verdict === "unaffected")).toBe(true);
+  });
 });
