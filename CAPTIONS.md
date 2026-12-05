@@ -1,6 +1,6 @@
 # WrapDrill demo captions
 
-Length: 2m 43s (`163.24s`). Recorded against the live CoinMarketCap-backed console (`https://wrapdrill.sieralabs.com/`) with the on-screen “Live CMC data” status active, followed by live repository source and test verification.
+Target length: under 3 minutes (2m 43s). Recorded against the live CoinMarketCap-backed console (`https://wrapdrill.sieralabs.com/`) with the on-screen “Live CMC data” status active, followed by live repository source and test verification.
 
 ## 00:00–00:20 — Hook: single-issuer & chain failure risk
 

@@ -202,7 +202,7 @@ If Chromium is not managed by Playwright, set `PLAYWRIGHT_CHROME_PATH` to a loca
 
 ## Demo captions
 
-The full 2m 43s demo narration matching the recorded walkthrough is in [CAPTIONS.md](CAPTIONS.md).
+The under-three-minute demo narration is in [CAPTIONS.md](CAPTIONS.md).
 
 ## API feedback note
 
