@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import type { CmcRefusal, ExposureResult } from "@/lib/types";
 import { OutcomeBadge } from "./OutcomeSummary";
 
@@ -6,6 +7,7 @@ interface EvidenceDrawerProps {
   endpointFields: Record<string, string[]>;
   refusals: CmcRefusal[];
   dataMode: "fixture" | "live";
+  assetSymbol?: string;
   onClose: () => void;
 }
 
@@ -13,7 +15,16 @@ function Value({ value }: { value: string | number | null }) {
   return <span>{value ?? "not provided"}</span>;
 }
 
-export function EvidenceDrawer({ exposure, endpointFields, refusals, dataMode, onClose }: EvidenceDrawerProps) {
+export function EvidenceDrawer({ exposure, endpointFields, refusals, dataMode, assetSymbol, onClose }: EvidenceDrawerProps) {
+  useEffect(() => {
+    if (!exposure) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [exposure, onClose]);
+
   if (!exposure) return null;
   const { evidence } = exposure;
   const fields = endpointFields[evidence.endpoint] ?? [];
@@ -30,7 +41,7 @@ export function EvidenceDrawer({ exposure, endpointFields, refusals, dataMode, o
         <div className="drawer-header">
           <div>
             <p className="eyebrow">Evidence drawer</p>
-            <h2>Underlying {evidence.underlyingId}</h2>
+            <h2>{assetSymbol ? `${assetSymbol} evidence` : `Underlying ${evidence.underlyingId}`}</h2>
           </div>
           <button className="ghost-button" type="button" onClick={onClose} aria-label="Close evidence drawer">
             ×

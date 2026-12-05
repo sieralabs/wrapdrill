@@ -200,6 +200,8 @@ export default function WrapDrillApp() {
                 <article className={selected ? "asset-card selected" : "asset-card"} key={asset.rwaId}>
                   <label className="asset-toggle">
                     <input
+                      id={`asset-${asset.rwaId}`}
+                      name={`asset-${asset.rwaId}`}
                       type="checkbox"
                       checked={selected}
                       disabled={(!selected && watchlist.length >= 5) || (selected && watchlist.length <= 3)}
@@ -215,6 +217,8 @@ export default function WrapDrillApp() {
                       <label>
                         Wrapper
                         <select
+                          id={`wrapper-${asset.rwaId}`}
+                          name={`wrapper-${asset.rwaId}`}
                           value={item.chosenCryptoId}
                           onChange={(event) => updateWrapper(asset.rwaId, Number(event.target.value))}
                         >
@@ -227,7 +231,12 @@ export default function WrapDrillApp() {
                       </label>
                       <label>
                         Position
-                        <select value={item.held ? "held" : "planned"} onChange={(event) => updateHeld(asset.rwaId, event.target.value === "held")}>
+                        <select
+                          id={`position-${asset.rwaId}`}
+                          name={`position-${asset.rwaId}`}
+                          value={item.held ? "held" : "planned"}
+                          onChange={(event) => updateHeld(asset.rwaId, event.target.value === "held")}
+                        >
                           <option value="held">Held</option>
                           <option value="planned">Planned</option>
                         </select>
@@ -265,7 +274,7 @@ export default function WrapDrillApp() {
             {outageKind === "issuer" ? (
               <label>
                 Remove issuer
-                <select value={issuerOutage} onChange={(event) => setIssuerOutage(event.target.value)}>
+                <select id="issuer-outage" name="issuer-outage" value={issuerOutage} onChange={(event) => setIssuerOutage(event.target.value)}>
                   {issuerOptions.map((issuer) => (
                     <option value={issuer.id} key={issuer.id}>
                       {issuer.name}
@@ -276,7 +285,7 @@ export default function WrapDrillApp() {
             ) : (
               <label>
                 Remove chain
-                <select value={chainOutage} onChange={(event) => setChainOutage(event.target.value)}>
+                <select id="chain-outage" name="chain-outage" value={chainOutage} onChange={(event) => setChainOutage(event.target.value)}>
                   {chainOptions.map((chain) => (
                     <option value={chain} key={chain}>
                       {chain}
@@ -288,6 +297,8 @@ export default function WrapDrillApp() {
 
             <label className="switch-row">
               <input
+                id="outage-active"
+                name="outage-active"
                 type="checkbox"
                 role="switch"
                 checked={outageActive}
@@ -363,6 +374,11 @@ export default function WrapDrillApp() {
         endpointFields={result?.endpointFields ?? {}}
         refusals={result?.refusals ?? []}
         dataMode={result?.dataMode ?? "fixture"}
+        assetSymbol={
+          selectedExposure
+            ? fixtureAssets.find((asset) => asset.rwaId === selectedExposure.item.rwaId)?.symbol
+            : undefined
+        }
         onClose={() => setSelectedExposure(null)}
       />
     </main>

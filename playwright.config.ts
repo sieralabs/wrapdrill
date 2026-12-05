@@ -13,9 +13,9 @@ export default defineConfig({
     ...(chromePath ? { launchOptions: { executablePath: chromePath } } : {}),
   },
   webServer: {
-    command: "npm run dev -- --hostname 127.0.0.1",
+    command: "npm run build && npm run start -- --hostname 127.0.0.1 -p 3000",
     url: "http://127.0.0.1:3000",
-    reuseExistingServer: true,
-    timeout: 60_000,
+    reuseExistingServer: false,
+    timeout: 120_000,
   },
 });

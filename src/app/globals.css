@@ -320,6 +320,11 @@ select:focus {
   transition: 160ms ease;
 }
 
+.switch-row input:focus-visible + .switch-visual {
+  outline: 3px solid rgba(98, 224, 196, 0.4);
+  outline-offset: 2px;
+}
+
 .switch-row input:checked + .switch-visual {
   background: var(--danger);
 }
