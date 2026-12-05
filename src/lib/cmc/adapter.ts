@@ -222,8 +222,18 @@ export function normalizeCryptocurrencyInfoResponse(body: CmcEnvelope): Map<numb
   return result;
 }
 
-export async function fetchStockMap(options: CmcAdapterOptions = {}): Promise<RwaMapEntry[]> {
-  const body = await cmcGet(CMC_ENDPOINTS.rwaMap, { asset_type: "stock" }, options);
+export interface RwaMapQuery {
+  symbols?: string[];
+  start?: number;
+  limit?: number;
+}
+
+export async function fetchStockMap(options: CmcAdapterOptions = {}, query: RwaMapQuery = {}): Promise<RwaMapEntry[]> {
+  const params: Record<string, string> = { asset_type: "stock" };
+  if (query.symbols && query.symbols.length > 0) params.symbol = query.symbols.join(",");
+  if (query.start) params.start = String(query.start);
+  if (query.limit) params.limit = String(query.limit);
+  const body = await cmcGet(CMC_ENDPOINTS.rwaMap, params, options);
   return normalizeRwaMapResponse(body);
 }
 

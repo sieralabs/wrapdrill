@@ -26,8 +26,16 @@ function normalizeChain(chain: string | null | undefined): string | null {
   return chain && chain.trim() !== "" ? chain.trim().toLowerCase() : null;
 }
 
+function canonicalIssuerId(id: number | string): string {
+  return String(id).trim().toLowerCase();
+}
+
 function sameOutageId(id: number | string, outageId: string): boolean {
-  return String(id) === outageId.trim();
+  return canonicalIssuerId(id) === canonicalIssuerId(outageId);
+}
+
+function sameIssuer(left: number | string, right: number | string): boolean {
+  return canonicalIssuerId(left) === canonicalIssuerId(right);
 }
 
 function wrapperOnOutageChain(wrapper: Wrapper, outage: Outage): boolean {
@@ -94,7 +102,7 @@ function assessCandidate(
   if (candidate.cryptoId === chosen.cryptoId) {
     return { outcome: "fail", reason: "candidate is the affected wrapper itself" };
   }
-  if (candidate.issuerId === chosen.issuerId) {
+  if (sameIssuer(candidate.issuerId, chosen.issuerId)) {
     return { outcome: "fail", reason: "candidate has the same issuer as the affected wrapper" };
   }
   if (outage.kind === "issuer" && sameOutageId(candidate.issuerId, outage.id)) {

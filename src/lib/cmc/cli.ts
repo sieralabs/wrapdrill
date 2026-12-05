@@ -37,10 +37,11 @@ function runFixtureCases(): Record<string, FixtureCaseOutput> {
 }
 
 async function runLiveCase(options: CmcAdapterOptions): Promise<DrillResult> {
-  const map = await fetchStockMap(options);
   const preferredSymbols = new Set(["NVDA", "AAPL", "TSLA", "MSFT"]);
-  const selected = map.filter((asset) => preferredSymbols.has(asset.symbol)).slice(0, 4);
-  const fallback = map.filter((asset) => asset.hasTokens && !preferredSymbols.has(asset.symbol));
+  const selected = await fetchStockMap(options, { symbols: [...preferredSymbols] });
+  const fallback = (await fetchStockMap(options, { limit: 250 })).filter(
+    (asset) => asset.hasTokens && !preferredSymbols.has(asset.symbol),
+  );
   const rwas = [...selected, ...fallback].slice(0, 4);
   if (rwas.length < 3) throw new Error("live map returned fewer than three stock RWAs");
 

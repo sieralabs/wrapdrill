@@ -193,6 +193,20 @@ describe("WrapDrill rule engine", () => {
     expect(result.exposures[0].reason).toContain("conflicts");
   });
 
+  it("compares opaque issuer IDs canonically across numeric, string, and hexadecimal casing forms", () => {
+    const chosen = wrapper({ cryptoId: 1, issuerId: "68904c24aaaa55bb91a634f4" });
+    const sameIssuerCandidate = wrapper({ cryptoId: 2, issuerId: "68904C24AAAA55BB91A634F4" });
+    const result = runDrill(
+      [item({})],
+      [asset({ wrappers: [chosen, sameIssuerCandidate] })],
+      { kind: "issuer", id: "68904c24aaaa55bb91a634f4" },
+      { fetchedAt: fixtureFetchedAt },
+    );
+
+    expect(result.exposures[0].verdict).toBe("none");
+    expect(result.exposures[0].reason).toContain("same issuer");
+  });
+
   it("rejects candidates on the removed chain and respects an explicit allowed-chain set", () => {
     const chosen = wrapper({ cryptoId: 1, issuerId: 10, chain: "ethereum" });
     const affectedChainCandidate = wrapper({ cryptoId: 2, issuerId: 20, chain: "ethereum" });
