@@ -42,6 +42,23 @@ function formatChain(chain: string | null) {
   return chain ?? "unknown network";
 }
 
+function readStoredSettings(): StoredSettings | null {
+  try {
+    const stored = window.localStorage.getItem(storageKey);
+    return stored ? (JSON.parse(stored) as StoredSettings) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredSettings(settings: StoredSettings) {
+  try {
+    window.localStorage.setItem(storageKey, JSON.stringify(settings));
+  } catch {
+    // Settings persistence is optional; blocked browser storage must not stop the drill.
+  }
+}
+
 export default function WrapDrillApp() {
   const [watchlist, setWatchlist] = useState<WatchlistItem[]>(seededWatchlist);
   const [outageKind, setOutageKind] = useState<OutageKind>("issuer");
@@ -69,33 +86,24 @@ export default function WrapDrillApp() {
   );
 
   useEffect(() => {
-    try {
-      const stored = window.localStorage.getItem(storageKey);
-      if (stored) {
-        const parsed = JSON.parse(stored) as StoredSettings;
-        if (Array.isArray(parsed.watchlist) && parsed.watchlist.length >= 3 && parsed.watchlist.length <= 5) {
-          setWatchlist(parsed.watchlist);
-        }
-        if (parsed.issuerOutage) setIssuerOutage(parsed.issuerOutage);
-        if (parsed.chainOutage) setChainOutage(parsed.chainOutage);
-        if (parsed.outageKind === "issuer" || parsed.outageKind === "chain") setOutageKind(parsed.outageKind);
-        if (typeof parsed.outageActive === "boolean") setOutageActive(parsed.outageActive);
-        if (parsed.profile === "broad" || parsed.profile === "ethereum") setProfile(parsed.profile);
+    const parsed = readStoredSettings();
+    if (parsed) {
+      if (Array.isArray(parsed.watchlist) && parsed.watchlist.length >= 3 && parsed.watchlist.length <= 5) {
+        setWatchlist(parsed.watchlist);
       }
-    } catch {
-      window.localStorage.removeItem(storageKey);
-    } finally {
-      setHydrated(true);
+      if (parsed.issuerOutage) setIssuerOutage(parsed.issuerOutage);
+      if (parsed.chainOutage) setChainOutage(parsed.chainOutage);
+      if (parsed.outageKind === "issuer" || parsed.outageKind === "chain") setOutageKind(parsed.outageKind);
+      if (typeof parsed.outageActive === "boolean") setOutageActive(parsed.outageActive);
+      if (parsed.profile === "broad" || parsed.profile === "ethereum") setProfile(parsed.profile);
     }
+    setHydrated(true);
   }, []);
 
   useEffect(() => {
     if (!hydrated) return;
     const outage = { kind: outageKind, id: outageKind === "issuer" ? issuerOutage : chainOutage };
-    window.localStorage.setItem(
-      storageKey,
-      JSON.stringify({ watchlist, issuerOutage, chainOutage, outageKind, outageActive, profile }),
-    );
+    writeStoredSettings({ watchlist, issuerOutage, chainOutage, outageKind, outageActive, profile });
 
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
