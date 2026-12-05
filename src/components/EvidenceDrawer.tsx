@@ -6,7 +6,6 @@ interface EvidenceDrawerProps {
   exposure: ExposureResult | null;
   endpointFields: Record<string, string[]>;
   refusals: CmcRefusal[];
-  dataMode: "fixture" | "live";
   assetSymbol?: string;
   onClose: () => void;
 }
@@ -15,7 +14,7 @@ function Value({ value }: { value: string | number | null }) {
   return <span>{value ?? "not provided"}</span>;
 }
 
-export function EvidenceDrawer({ exposure, endpointFields, refusals, dataMode, assetSymbol, onClose }: EvidenceDrawerProps) {
+export function EvidenceDrawer({ exposure, endpointFields, refusals, assetSymbol, onClose }: EvidenceDrawerProps) {
   const drawerRef = useRef<HTMLElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -86,11 +85,6 @@ export function EvidenceDrawer({ exposure, endpointFields, refusals, dataMode, a
         <div className="drawer-section">
           <OutcomeBadge verdict={exposure.verdict} />
           <p>{exposure.reason}</p>
-          {dataMode === "fixture" && (
-            <p className="fixture-warning">
-              Fixture evidence is synthetic and clearly non-live. It must not be presented as live CoinMarketCap evidence.
-            </p>
-          )}
         </div>
 
         <dl className="evidence-grid">

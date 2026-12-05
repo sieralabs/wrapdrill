@@ -71,7 +71,8 @@ describe("WrapDrill rule engine", () => {
     expect(nvidia.verdict).toBe("alternative");
     expect(nvidia.alternative?.issuerId).toBe(20);
     expect(nvidia.alternative?.chain).toBe("base");
-    expect(nvidia.evidence.wrapperCryptoId).toBe(9002);
+    expect(nvidia.evidence.wrapperCryptoId).toBe(9001);
+    expect(nvidia.evidence.issuerId).toBe(10);
     expect(nvidia.evidence.price).toBeGreaterThan(0);
     expect(nvidia.evidence.volume24h).toBeGreaterThan(0);
     expect(nvidia.evidence.endpoint).toContain("/v5/real-world-assets/quotes/latest");
@@ -296,5 +297,35 @@ describe("WrapDrill rule engine", () => {
     expect(result.after).toEqual({ unaffected: 1, alternative: 1, none: 1, unknown: 1 });
     expect(new Set(result.exposures.map((exposure) => exposure.evidence.fetchedAt)).size).toBe(1);
     expect(result.fetchedAt).toBe(fixtureFetchedAt);
+  });
+
+  it("keeps after counts at the baseline when the outage switch is off", () => {
+    const result = runDrill(fixtureWatchlist, issuerOutageAssets(), issuerOutageFixture, {
+      active: false,
+      fetchedAt: fixtureFetchedAt,
+    });
+
+    expect(result.after).toEqual(result.before);
+    expect(result.exposures.every((exposure) => exposure.verdict === "unaffected")).toBe(true);
+  });
+
+  it("keeps outage-off counts aligned for conflicting chains and outage-specific missing issuer evidence", () => {
+    const conflictingChain = runDrill(
+      [item({ chain: "base" })],
+      [asset({ wrappers: [wrapper({ chain: "ethereum" })] })],
+      { kind: "chain", id: "ethereum" },
+      { active: false, fetchedAt: fixtureFetchedAt },
+    );
+    expect(conflictingChain.exposures[0].verdict).toBe("unknown");
+    expect(conflictingChain.after).toEqual(conflictingChain.before);
+
+    const missingIssuer = runDrill(
+      [item({})],
+      [asset({ wrappers: [wrapper({ issuerId: null })] })],
+      { kind: "issuer", id: "10" },
+      { active: false, fetchedAt: fixtureFetchedAt },
+    );
+    expect(missingIssuer.exposures[0].verdict).toBe("unaffected");
+    expect(missingIssuer.after).toEqual(missingIssuer.before);
   });
 });

@@ -1,13 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { fixtureAssets, seededWatchlist } from "@/lib/fixtures";
-import type { CmcRefusal, DrillResult, ExposureResult, OutageKind, WatchlistItem } from "@/lib/types";
+import type { CmcRefusal, DrillResult, ExposureResult, OutageKind, RwaAsset, Verdict, WatchlistItem, Wrapper } from "@/lib/types";
 import { EvidenceDrawer } from "./EvidenceDrawer";
 import { CountCards, OutcomeBadge } from "./OutcomeSummary";
 
 type DrillResponse = DrillResult & {
-  dataMode: "fixture" | "live";
+  dataMode: "live";
+  refusals: CmcRefusal[];
+  endpointFields: Record<string, string[]>;
+};
+
+type AssetsResponse = {
+  assets: RwaAsset[];
+  fetchedAt: string;
+  dataMode: "live";
   refusals: CmcRefusal[];
   endpointFields: Record<string, string[]>;
 };
@@ -16,9 +23,9 @@ type ChainProfile = "broad" | "ethereum";
 
 const profiles: Record<ChainProfile, { label: string; chains: string[]; description: string }> = {
   broad: {
-    label: "Broad EVM",
-    chains: ["ethereum", "arbitrum", "base", "polygon", "bsc"],
-    description: "Allows major EVM networks in the fixture universe.",
+    label: "Broad chains",
+    chains: ["ethereum", "solana", "arbitrum", "base", "polygon", "bnb", "hyperliquid"],
+    description: "Allows the major networks currently used by tracked tokenized-stock wrappers.",
   },
   ethereum: {
     label: "Ethereum only",
@@ -27,15 +34,22 @@ const profiles: Record<ChainProfile, { label: string; chains: string[]; descript
   },
 };
 
-const storageKey = "wrapdrill.settings.v1";
+const exposureVerdictOrder: Record<Verdict, number> = {
+  none: 0,
+  unknown: 1,
+  alternative: 2,
+  unaffected: 3,
+};
+
+const storageKey = "wrapdrill.settings.v2";
 
 interface StoredSettings {
-  watchlist: WatchlistItem[];
-  issuerOutage: string;
-  chainOutage: string;
-  outageKind: OutageKind;
-  outageActive: boolean;
-  profile: ChainProfile;
+  watchlist: unknown;
+  issuerOutage: unknown;
+  chainOutage: unknown;
+  outageKind: unknown;
+  outageActive: unknown;
+  profile: unknown;
 }
 
 function formatChain(chain: string | null) {
@@ -45,13 +59,22 @@ function formatChain(chain: string | null) {
 function readStoredSettings(): StoredSettings | null {
   try {
     const stored = window.localStorage.getItem(storageKey);
-    return stored ? (JSON.parse(stored) as StoredSettings) : null;
+    if (!stored) return null;
+    const parsed: unknown = JSON.parse(stored);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as StoredSettings) : null;
   } catch {
     return null;
   }
 }
 
-function writeStoredSettings(settings: StoredSettings) {
+function writeStoredSettings(settings: {
+  watchlist: WatchlistItem[];
+  issuerOutage: string;
+  chainOutage: string;
+  outageKind: OutageKind;
+  outageActive: boolean;
+  profile: ChainProfile;
+}) {
   try {
     window.localStorage.setItem(storageKey, JSON.stringify(settings));
   } catch {
@@ -59,54 +82,195 @@ function writeStoredSettings(settings: StoredSettings) {
   }
 }
 
+function wrapperEvidenceScore(wrapper: Wrapper): number {
+  let score = 0;
+  if (wrapper.issuerId !== null) score += 1;
+  if (wrapper.contractAddress) score += 4;
+  if (wrapper.chain) score += 2;
+  if (wrapper.price !== null && wrapper.price > 0) score += 4;
+  if (wrapper.volume24h !== null && wrapper.volume24h > 0) score += 8;
+  return score;
+}
+
+function hasCompleteWrapperEvidence(wrapper: Wrapper): boolean {
+  return (
+    wrapper.issuerId !== null &&
+    wrapper.contractAddress !== null &&
+    wrapper.chain !== null &&
+    wrapper.price !== null &&
+    wrapper.price > 0 &&
+    wrapper.volume24h !== null &&
+    wrapper.volume24h > 0
+  );
+}
+
+function defaultWrapper(asset: RwaAsset): Wrapper | undefined {
+  return [...asset.wrappers].sort((left, right) => {
+    const completenessDifference = Number(hasCompleteWrapperEvidence(right)) - Number(hasCompleteWrapperEvidence(left));
+    if (completenessDifference !== 0) return completenessDifference;
+    const scoreDifference = wrapperEvidenceScore(right) - wrapperEvidenceScore(left);
+    if (scoreDifference !== 0) return scoreDifference;
+    return (right.volume24h ?? 0) - (left.volume24h ?? 0);
+  })[0];
+}
+
+function defaultWatchlist(assets: RwaAsset[]): WatchlistItem[] {
+  return assets.slice(0, 5).flatMap((asset) => {
+    const wrapper = defaultWrapper(asset);
+    return wrapper ? [{ rwaId: asset.rwaId, chosenCryptoId: wrapper.cryptoId, chain: wrapper.chain ?? "unknown", held: true }] : [];
+  });
+}
+
+function issuerOptionsFor(assets: RwaAsset[]) {
+  const issuers = new Map<string, string>();
+  assets.flatMap((asset) => asset.wrappers).forEach((wrapper) => {
+    if (wrapper.issuerId !== null) issuers.set(String(wrapper.issuerId), wrapper.issuerName);
+  });
+  return [...issuers.entries()].map(([id, name]) => ({ id, name }));
+}
+
+function chainOptionsFor(assets: RwaAsset[]) {
+  return [...new Set(assets.flatMap((asset) => asset.wrappers.map((wrapper) => wrapper.chain)).filter((chain): chain is string => Boolean(chain)))];
+}
+
+function validatedStoredWatchlist(value: unknown, assets: RwaAsset[]): WatchlistItem[] | null {
+  if (!Array.isArray(value) || value.length === 0 || value.length > 5) return null;
+  const seen = new Set<number>();
+  const watchlist: WatchlistItem[] = [];
+
+  for (const entry of value) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+    const candidate = entry as Record<string, unknown>;
+    if (
+      !Number.isInteger(candidate.rwaId) ||
+      !Number.isInteger(candidate.chosenCryptoId) ||
+      typeof candidate.chain !== "string" ||
+      candidate.chain.trim().length === 0 ||
+      candidate.chain.trim().length > 64 ||
+      typeof candidate.held !== "boolean"
+    ) {
+      continue;
+    }
+
+    const rwaId = candidate.rwaId as number;
+    const chosenCryptoId = candidate.chosenCryptoId as number;
+    const asset = assets.find((item) => item.rwaId === rwaId);
+    if (!asset || seen.has(rwaId)) continue;
+    if (!asset.wrappers.some((wrapper) => wrapper.cryptoId === chosenCryptoId)) {
+      const replacement = defaultWrapper(asset);
+      if (!replacement) continue;
+      seen.add(rwaId);
+      // A replacement wrapper is not the wrapper the user marked as held.
+      watchlist.push({ rwaId, chosenCryptoId: replacement.cryptoId, chain: replacement.chain ?? "unknown", held: false });
+      continue;
+    }
+    seen.add(rwaId);
+    watchlist.push({ rwaId, chosenCryptoId, chain: candidate.chain.trim(), held: candidate.held });
+  }
+
+  if (watchlist.length === 0) return null;
+  for (const asset of assets) {
+    if (watchlist.length >= 3) break;
+    if (seen.has(asset.rwaId)) continue;
+    const wrapper = defaultWrapper(asset);
+    if (!wrapper) continue;
+    seen.add(asset.rwaId);
+    watchlist.push({ rwaId: asset.rwaId, chosenCryptoId: wrapper.cryptoId, chain: wrapper.chain ?? "unknown", held: false });
+  }
+
+  return watchlist.length >= 3 ? watchlist : null;
+}
+
+async function responseError(response: Response, fallback: string): Promise<string> {
+  try {
+    const body: unknown = await response.json();
+    if (body && typeof body === "object" && "error" in body && typeof body.error === "string") return body.error;
+  } catch {
+    // Use the fallback below when the error response is not JSON.
+  }
+  return fallback;
+}
+
 export default function WrapDrillApp() {
-  const [watchlist, setWatchlist] = useState<WatchlistItem[]>(seededWatchlist);
+  const [assets, setAssets] = useState<RwaAsset[]>([]);
+  const [watchlist, setWatchlist] = useState<WatchlistItem[]>([]);
   const [outageKind, setOutageKind] = useState<OutageKind>("issuer");
-  const [issuerOutage, setIssuerOutage] = useState("7101");
-  const [chainOutage, setChainOutage] = useState("arbitrum");
+  const [issuerOutage, setIssuerOutage] = useState("");
+  const [chainOutage, setChainOutage] = useState("");
   const [outageActive, setOutageActive] = useState(true);
   const [profile, setProfile] = useState<ChainProfile>("broad");
   const [result, setResult] = useState<DrillResponse | null>(null);
   const [selectedExposure, setSelectedExposure] = useState<ExposureResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [assetsLoading, setAssetsLoading] = useState(true);
+  const [assetsError, setAssetsError] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const closeDrawer = useCallback(() => setSelectedExposure(null), []);
 
-  const issuerOptions = useMemo(() => {
-    const issuers = new Map<string, string>();
-    fixtureAssets.flatMap((asset) => asset.wrappers).forEach((wrapper) => {
-      issuers.set(String(wrapper.issuerId), wrapper.issuerName);
-    });
-    return [...issuers.entries()].map(([id, name]) => ({ id, name }));
-  }, []);
-
-  const chainOptions = useMemo(
-    () => [...new Set(fixtureAssets.flatMap((asset) => asset.wrappers.map((wrapper) => wrapper.chain)).filter(Boolean))] as string[],
-    [],
+  const issuerOptions = useMemo(() => issuerOptionsFor(assets), [assets]);
+  const chainOptions = useMemo(() => chainOptionsFor(assets), [assets]);
+  const orderedExposures = useMemo(
+    () => [...(result?.exposures ?? [])].sort((left, right) => exposureVerdictOrder[left.verdict] - exposureVerdictOrder[right.verdict]),
+    [result],
   );
 
   useEffect(() => {
-    const parsed = readStoredSettings();
-    if (parsed) {
-      if (Array.isArray(parsed.watchlist) && parsed.watchlist.length >= 3 && parsed.watchlist.length <= 5) {
-        setWatchlist(parsed.watchlist);
+    const controller = new AbortController();
+
+    async function loadAssets() {
+      setAssetsLoading(true);
+      setAssetsError(null);
+      try {
+        const response = await fetch("/api/assets", { signal: controller.signal, cache: "no-store" });
+        if (!response.ok) throw new Error(await responseError(response, "Live CoinMarketCap assets could not be loaded."));
+        const payload = (await response.json()) as AssetsResponse;
+        if (controller.signal.aborted) return;
+
+        const stored = readStoredSettings();
+        const storedWatchlist = stored ? validatedStoredWatchlist(stored.watchlist, payload.assets) : null;
+        const issuers = issuerOptionsFor(payload.assets);
+        const chains = chainOptionsFor(payload.assets);
+
+        setAssets(payload.assets);
+        setWatchlist(storedWatchlist ?? defaultWatchlist(payload.assets));
+        setIssuerOutage(
+          typeof stored?.issuerOutage === "string" && issuers.some((issuer) => issuer.id === stored.issuerOutage)
+            ? stored.issuerOutage
+            : (issuers[0]?.id ?? ""),
+        );
+        setChainOutage(
+          typeof stored?.chainOutage === "string" && chains.includes(stored.chainOutage)
+            ? stored.chainOutage
+            : (chains[0] ?? ""),
+        );
+        if (stored?.outageKind === "issuer" || stored?.outageKind === "chain") setOutageKind(stored.outageKind);
+        if (typeof stored?.outageActive === "boolean") setOutageActive(stored.outageActive);
+        if (stored?.profile === "broad" || stored?.profile === "ethereum") setProfile(stored.profile);
+        setHydrated(true);
+      } catch (loadError) {
+        if (!controller.signal.aborted) {
+          setAssetsError(loadError instanceof Error ? loadError.message : "Live CoinMarketCap assets could not be loaded.");
+        }
+      } finally {
+        if (!controller.signal.aborted) setAssetsLoading(false);
       }
-      if (parsed.issuerOutage) setIssuerOutage(parsed.issuerOutage);
-      if (parsed.chainOutage) setChainOutage(parsed.chainOutage);
-      if (parsed.outageKind === "issuer" || parsed.outageKind === "chain") setOutageKind(parsed.outageKind);
-      if (typeof parsed.outageActive === "boolean") setOutageActive(parsed.outageActive);
-      if (parsed.profile === "broad" || parsed.profile === "ethereum") setProfile(parsed.profile);
     }
-    setHydrated(true);
+
+    void loadAssets();
+    return () => controller.abort();
   }, []);
 
   useEffect(() => {
     if (!hydrated) return;
-    const outage = { kind: outageKind, id: outageKind === "issuer" ? issuerOutage : chainOutage };
-    writeStoredSettings({ watchlist, issuerOutage, chainOutage, outageKind, outageActive, profile });
     setResult(null);
     setSelectedExposure(null);
+    setLoading(false);
+
+    const outageId = outageKind === "issuer" ? issuerOutage : chainOutage;
+    if (watchlist.length < 3 || !outageId) return;
+    const outage = { kind: outageKind, id: outageId };
+    writeStoredSettings({ watchlist, issuerOutage, chainOutage, outageKind, outageActive, profile });
 
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
@@ -119,7 +283,7 @@ export default function WrapDrillApp() {
           body: JSON.stringify({ watchlist, outage, active: outageActive, allowedChains: profiles[profile].chains }),
           signal: controller.signal,
         });
-        if (!response.ok) throw new Error((await response.json()).error ?? "Drill request failed.");
+        if (!response.ok) throw new Error(await responseError(response, "Drill request failed."));
         setResult((await response.json()) as DrillResponse);
       } catch (err) {
         if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "Drill request failed.");
@@ -137,7 +301,7 @@ export default function WrapDrillApp() {
   const selectedIds = new Set(watchlist.map((item) => item.rwaId));
 
   function updateWrapper(rwaId: number, cryptoId: number) {
-    const asset = fixtureAssets.find((candidate) => candidate.rwaId === rwaId);
+    const asset = assets.find((candidate) => candidate.rwaId === rwaId);
     const wrapper = asset?.wrappers.find((candidate) => candidate.cryptoId === cryptoId);
     if (!wrapper) return;
     setWatchlist((current) =>
@@ -155,8 +319,8 @@ export default function WrapDrillApp() {
     setWatchlist((current) => {
       if (enabled) {
         if (current.length >= 5 || current.some((item) => item.rwaId === rwaId)) return current;
-        const asset = fixtureAssets.find((candidate) => candidate.rwaId === rwaId);
-        const wrapper = asset?.wrappers[0];
+        const asset = assets.find((candidate) => candidate.rwaId === rwaId);
+        const wrapper = asset ? defaultWrapper(asset) : undefined;
         if (!wrapper) return current;
         return [...current, { rwaId, chosenCryptoId: wrapper.cryptoId, chain: wrapper.chain ?? "unknown", held: false }];
       }
@@ -167,6 +331,7 @@ export default function WrapDrillApp() {
 
   const selectedIssuerName = issuerOptions.find((issuer) => issuer.id === issuerOutage)?.name ?? issuerOutage;
   const outageLabel = outageKind === "issuer" ? selectedIssuerName : chainOutage;
+  const liveStatus = assetsError ? "Live data unavailable" : assetsLoading ? "Loading live CMC data" : "Live CMC data";
 
   return (
     <main className="app-shell">
@@ -187,9 +352,7 @@ export default function WrapDrillApp() {
       </header>
 
       <section className="mode-strip" aria-label="Data mode">
-        <span className={result?.dataMode === "live" ? "live-pill" : "fixture-pill"}>
-          {result?.dataMode === "live" ? "Live CMC data" : "Fixture mode — synthetic evidence"}
-        </span>
+        <span className={assets.length > 0 && !assetsError ? "live-pill" : "status-pill"}>{liveStatus}</span>
         <span>Identity is matched only by underlying, issuer, wrapper, chain, and contract IDs — never inferred from a ticker.</span>
       </section>
 
@@ -198,13 +361,16 @@ export default function WrapDrillApp() {
           <div className="section-heading">
             <div>
               <p className="eyebrow">Step 1</p>
-              <h2 id="setup-heading">Seeded judge profile</h2>
+              <h2 id="setup-heading">Live judge profile</h2>
             </div>
             <span className="subtle">3–5 equities · no login · no wallet · no balances</span>
           </div>
 
+          {assetsLoading && <p className="subtle">Loading live CoinMarketCap stock RWAs…</p>}
+          {assetsError && <p className="error-box">{assetsError}</p>}
+
           <div className="asset-list">
-            {fixtureAssets.map((asset) => {
+            {assets.map((asset) => {
               const item = watchlist.find((candidate) => candidate.rwaId === asset.rwaId);
               const selected = selectedIds.has(asset.rwaId);
               return (
@@ -350,8 +516,8 @@ export default function WrapDrillApp() {
               </div>
               <CountCards before={result.before} after={result.after} />
               <div className="exposure-table" role="group" aria-label="Exposure drill results">
-                {result.exposures.map((exposure) => {
-                  const asset = fixtureAssets.find((candidate) => candidate.rwaId === exposure.item.rwaId);
+                {orderedExposures.map((exposure) => {
+                  const asset = assets.find((candidate) => candidate.rwaId === exposure.item.rwaId);
                   return (
                     <button
                       type="button"
@@ -388,10 +554,9 @@ export default function WrapDrillApp() {
         exposure={selectedExposure}
         endpointFields={result?.endpointFields ?? {}}
         refusals={result?.refusals ?? []}
-        dataMode={result?.dataMode ?? "fixture"}
         assetSymbol={
           selectedExposure
-            ? fixtureAssets.find((asset) => asset.rwaId === selectedExposure.item.rwaId)?.symbol
+            ? assets.find((asset) => asset.rwaId === selectedExposure.item.rwaId)?.symbol
             : undefined
         }
         onClose={closeDrawer}

@@ -1,13 +1,108 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "../src/app/api/drill/route";
-import { seededWatchlist } from "../src/lib/fixtures";
+import { CmcApiError, EVIDENCE_ENDPOINT } from "../src/lib/cmc/adapter";
+import { loadMarketData } from "../src/lib/cmcData";
+import type { RwaAsset, WatchlistItem } from "../src/lib/types";
+
+vi.mock("../src/lib/cmcData", () => ({
+  loadMarketData: vi.fn(),
+}));
+
+const mockedLoadMarketData = vi.mocked(loadMarketData);
+
+const testAssets: RwaAsset[] = [
+  {
+    rwaId: 2,
+    name: "Nvidia Corp",
+    symbol: "NVDA",
+    assetType: "stock",
+    wrappers: [
+      {
+        cryptoId: 36992,
+        issuerId: "issuer-backed",
+        issuerName: "Backed Assets",
+        contractAddress: "contract-backed-nvda",
+        chain: "solana",
+        price: 132.9,
+        volume24h: 62_000_000,
+      },
+      {
+        cryptoId: 38093,
+        issuerId: "issuer-ondo",
+        issuerName: "Ondo Assets",
+        contractAddress: "contract-ondo-nvda",
+        chain: "ethereum",
+        price: 133.9,
+        volume24h: 11_000_000,
+      },
+    ],
+  },
+  {
+    rwaId: 3,
+    name: "Apple Inc.",
+    symbol: "AAPL",
+    assetType: "stock",
+    wrappers: [
+      {
+        cryptoId: 36994,
+        issuerId: "issuer-backed",
+        issuerName: "Backed Assets",
+        contractAddress: "contract-backed-aapl",
+        chain: "solana",
+        price: 346.4,
+        volume24h: 8_000_000,
+      },
+      {
+        cryptoId: 38037,
+        issuerId: "issuer-ondo",
+        issuerName: "Ondo Assets",
+        contractAddress: "contract-ondo-aapl",
+        chain: "ethereum",
+        price: 346.5,
+        volume24h: 1_800_000,
+      },
+    ],
+  },
+  {
+    rwaId: 14,
+    name: "Tesla, Inc.",
+    symbol: "TSLA",
+    assetType: "stock",
+    wrappers: [
+      {
+        cryptoId: 37004,
+        issuerId: "issuer-backed",
+        issuerName: "Backed Assets",
+        contractAddress: "contract-backed-tsla",
+        chain: "solana",
+        price: 406,
+        volume24h: 16_000_000,
+      },
+      {
+        cryptoId: 38029,
+        issuerId: "issuer-ondo",
+        issuerName: "Ondo Assets",
+        contractAddress: "contract-ondo-tsla",
+        chain: "ethereum",
+        price: 406.8,
+        volume24h: 3_100_000,
+      },
+    ],
+  },
+];
+
+const testWatchlist: WatchlistItem[] = [
+  { rwaId: 2, chosenCryptoId: 36992, chain: "solana", held: true },
+  { rwaId: 3, chosenCryptoId: 36994, chain: "solana", held: true },
+  { rwaId: 14, chosenCryptoId: 37004, chain: "solana", held: true },
+];
 
 function validPayload() {
   return {
-    watchlist: seededWatchlist,
-    outage: { kind: "issuer", id: "7101" },
+    watchlist: testWatchlist,
+    outage: { kind: "issuer", id: "issuer-backed" },
     active: true,
-    allowedChains: ["ethereum", "arbitrum", "base", "polygon", "bsc"],
+    allowedChains: ["ethereum", "solana"],
   };
 }
 
@@ -18,6 +113,17 @@ function requestFor(body: unknown) {
     body: JSON.stringify(body),
   });
 }
+
+beforeEach(() => {
+  mockedLoadMarketData.mockReset();
+  mockedLoadMarketData.mockResolvedValue({
+    assets: testAssets,
+    fetchedAt: "2026-12-05T10:35:00.000Z",
+    mode: "live",
+    refusals: [],
+    fields: { [EVIDENCE_ENDPOINT]: ["rwa_id"] },
+  });
+});
 
 describe("drill API validation", () => {
   it("rejects a null JSON body", async () => {
@@ -56,7 +162,31 @@ describe("drill API validation", () => {
 
     expect(response.status).toBe(200);
     const result = await response.json();
+    expect(result.dataMode).toBe("live");
     expect(result.outage.unexpectedOutageField).toBeUndefined();
     expect(result.exposures[0].item.unexpectedItemField).toBeUndefined();
+  });
+
+  it("uses the outage rule engine to find different-issuer alternatives", async () => {
+    const response = await POST(requestFor(validPayload()));
+
+    expect(response.status).toBe(200);
+    const result = await response.json();
+    expect(result.after.alternative).toBe(3);
+    expect(result.exposures[0].alternative.issuerId).toBe("issuer-ondo");
+    expect(result.exposures[0].evidence.endpoint).toContain("/v5/real-world-assets/quotes/latest");
+  });
+
+  it("returns a live-data error without exposing the API key", async () => {
+    mockedLoadMarketData.mockRejectedValue(
+      new CmcApiError({ endpoint: "/v5/real-world-assets/quotes/latest", status: 429, message: "rate limited" }),
+    );
+
+    const response = await POST(requestFor(validPayload()));
+
+    expect(response.status).toBe(502);
+    const body = await response.json();
+    expect(body.error).toContain("rate limited");
+    expect(JSON.stringify(body)).not.toContain("X-CMC_PRO_API_KEY");
   });
 });
