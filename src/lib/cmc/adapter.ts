@@ -120,11 +120,21 @@ async function cmcGet(endpoint: string, params: Record<string, string>, options:
   }
 
   let body: CmcEnvelope = {};
+  let validEnvelope = false;
   try {
     const decoded: unknown = await response.json();
-    body = isRecord(decoded) ? decoded : {};
+    validEnvelope = isRecord(decoded);
+    body = validEnvelope ? (decoded as CmcEnvelope) : {};
   } catch {
     body = {};
+  }
+
+  if (response.ok && !validEnvelope) {
+    throw new CmcApiError({
+      endpoint,
+      status: 0,
+      message: "CoinMarketCap returned a malformed successful response envelope",
+    });
   }
 
   if (!response.ok) {

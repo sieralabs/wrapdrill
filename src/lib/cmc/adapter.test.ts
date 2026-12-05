@@ -198,6 +198,17 @@ describe("CMC adapter", () => {
     ]);
   });
 
+  it("surfaces malformed successful envelopes instead of fabricating empty evidence", async () => {
+    const fetcher = async () => response(200, null);
+
+    await expect(fetchLatestRwaQuotes([2], { apiKey: "test-key", fetcher })).rejects.toMatchObject({
+      refusal: {
+        status: 0,
+        message: "CoinMarketCap returned a malformed successful response envelope",
+      },
+    });
+  });
+
   it("follows issuer token pagination before returning the roster", async () => {
     const seenUrls: string[] = [];
     const fetcher = async (url: string) => {
