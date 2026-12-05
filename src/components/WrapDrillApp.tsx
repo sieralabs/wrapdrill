@@ -84,6 +84,7 @@ function writeStoredSettings(settings: {
 
 function wrapperEvidenceScore(wrapper: Wrapper): number {
   let score = 0;
+  if (wrapper.issuerId !== null) score += 1;
   if (wrapper.contractAddress) score += 4;
   if (wrapper.chain) score += 2;
   if (wrapper.price !== null && wrapper.price > 0) score += 4;
@@ -91,8 +92,22 @@ function wrapperEvidenceScore(wrapper: Wrapper): number {
   return score;
 }
 
+function hasCompleteWrapperEvidence(wrapper: Wrapper): boolean {
+  return (
+    wrapper.issuerId !== null &&
+    wrapper.contractAddress !== null &&
+    wrapper.chain !== null &&
+    wrapper.price !== null &&
+    wrapper.price > 0 &&
+    wrapper.volume24h !== null &&
+    wrapper.volume24h > 0
+  );
+}
+
 function defaultWrapper(asset: RwaAsset): Wrapper | undefined {
   return [...asset.wrappers].sort((left, right) => {
+    const completenessDifference = Number(hasCompleteWrapperEvidence(right)) - Number(hasCompleteWrapperEvidence(left));
+    if (completenessDifference !== 0) return completenessDifference;
     const scoreDifference = wrapperEvidenceScore(right) - wrapperEvidenceScore(left);
     if (scoreDifference !== 0) return scoreDifference;
     return (right.volume24h ?? 0) - (left.volume24h ?? 0);
@@ -140,7 +155,14 @@ function validatedStoredWatchlist(value: unknown, assets: RwaAsset[]): Watchlist
     const rwaId = candidate.rwaId as number;
     const chosenCryptoId = candidate.chosenCryptoId as number;
     const asset = assets.find((item) => item.rwaId === rwaId);
-    if (!asset?.wrappers.some((wrapper) => wrapper.cryptoId === chosenCryptoId) || seen.has(rwaId)) continue;
+    if (!asset || seen.has(rwaId)) continue;
+    if (!asset.wrappers.some((wrapper) => wrapper.cryptoId === chosenCryptoId)) {
+      const replacement = defaultWrapper(asset);
+      if (!replacement) continue;
+      seen.add(rwaId);
+      watchlist.push({ rwaId, chosenCryptoId: replacement.cryptoId, chain: replacement.chain ?? "unknown", held: candidate.held });
+      continue;
+    }
     seen.add(rwaId);
     watchlist.push({ rwaId, chosenCryptoId, chain: candidate.chain.trim(), held: candidate.held });
   }
@@ -239,8 +261,9 @@ export default function WrapDrillApp() {
   }, []);
 
   useEffect(() => {
-    if (!hydrated || watchlist.length < 3 || !issuerOutage || !chainOutage) return;
-    const outage = { kind: outageKind, id: outageKind === "issuer" ? issuerOutage : chainOutage };
+    const outageId = outageKind === "issuer" ? issuerOutage : chainOutage;
+    if (!hydrated || watchlist.length < 3 || !outageId) return;
+    const outage = { kind: outageKind, id: outageId };
     writeStoredSettings({ watchlist, issuerOutage, chainOutage, outageKind, outageActive, profile });
     setResult(null);
     setSelectedExposure(null);

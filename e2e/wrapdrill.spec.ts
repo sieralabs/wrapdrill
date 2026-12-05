@@ -14,6 +14,7 @@ async function waitForDrillResponse(page: import("@playwright/test").Page, actio
     action(),
   ]);
   expect(response.ok()).toBe(true);
+  return response;
 }
 
 async function chooseWrapperByIssuer(page: import("@playwright/test").Page, select: Locator, issuerName: string) {
@@ -79,8 +80,9 @@ test("the Ethereum-only profile never broadens the live alternative set", async 
   await expect(page.locator(".exposure-row").first()).toBeVisible({ timeout: 20_000 });
   const broadAlternatives = await countValue(page, "alternative");
 
-  await waitForDrillResponse(page, () => page.getByRole("button", { name: "Ethereum only" }).click());
-  await expect(page.locator(".exposure-row").first()).toBeVisible({ timeout: 20_000 });
+  const response = await waitForDrillResponse(page, () => page.getByRole("button", { name: "Ethereum only" }).click());
+  const drill = await response.json();
+  await expect(page.locator('[data-testid="count-alternative"] strong')).toHaveText(String(drill.after.alternative), { timeout: 20_000 });
   const ethereumAlternatives = await countValue(page, "alternative");
 
   expect(ethereumAlternatives).toBeLessThanOrEqual(broadAlternatives);
