@@ -354,7 +354,10 @@ export default function WrapDrillApp() {
                       type="button"
                       className={`exposure-row ${exposure.verdict}`}
                       key={`${exposure.item.rwaId}-${exposure.item.chosenCryptoId}`}
-                      onClick={() => setSelectedExposure(exposure)}
+                      onClick={(event) => {
+                        event.currentTarget.focus();
+                        setSelectedExposure(exposure);
+                      }}
                     >
                       <span>
                         <strong>{asset?.symbol ?? `RWA ${exposure.item.rwaId}`}</strong>
