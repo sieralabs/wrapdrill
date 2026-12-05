@@ -1,15 +1,30 @@
+<div align="center">
+
 # WrapDrill — by SIERA Labs
 
-![WrapDrill — RWA Outage Continuity Console](docs/banner.png)
+<p align="center">
+  <img src="docs/banner.png" alt="WrapDrill — RWA Outage Continuity Console" width="100%" />
+</p>
 
-[![Live](https://img.shields.io/badge/Live-wrapdrill.sieralabs.com-5eead4)](https://wrapdrill.sieralabs.com)
-[![CI](https://github.com/sieralabs/wrapdrill/actions/workflows/ci.yml/badge.svg)](https://github.com/sieralabs/wrapdrill/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Next.js 15](https://img.shields.io/badge/Next.js-15-black?logo=next.js)](https://nextjs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Vitest](https://img.shields.io/badge/Vitest-50%2F50_passing-10b981?logo=vitest&logoColor=white)](tests/)
+<p align="center">
+  <a href="https://wrapdrill.sieralabs.com"><img src="https://img.shields.io/badge/Live-wrapdrill.sieralabs.com-5eead4" alt="Live" /></a>
+  <a href="https://github.com/sieralabs/wrapdrill/actions/workflows/ci.yml"><img src="https://github.com/sieralabs/wrapdrill/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT" /></a>
+  <a href="https://nextjs.org/"><img src="https://img.shields.io/badge/Next.js-15-black?logo=next.js" alt="Next.js 15" /></a>
+  <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white" alt="TypeScript" /></a>
+  <a href="tests/"><img src="https://img.shields.io/badge/Vitest-50%2F50_passing-10b981?logo=vitest&logoColor=white" alt="Vitest" /></a>
+</p>
 
-[Live Demo](https://wrapdrill.sieralabs.com) · [Why WrapDrill](#why-wrapdrill) · [Architecture](#architecture) · [Fail-Closed Rules](#fail-closed-classification-engine) · [CMC Endpoints](#coinmarketcap-endpoints) · [Verify](#verify)
+<p align="center">
+  <a href="https://wrapdrill.sieralabs.com">Live Demo</a> ·
+  <a href="#why-wrapdrill">Why WrapDrill</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#fail-closed-classification-engine">Fail-Closed Rules</a> ·
+  <a href="#coinmarketcap-endpoints">CMC Endpoints</a> ·
+  <a href="#verify">Verify</a>
+</p>
+
+</div>
 
 ---
 
