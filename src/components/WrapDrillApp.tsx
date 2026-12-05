@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { CmcRefusal, DrillResult, ExposureResult, OutageKind, RwaAsset, WatchlistItem, Wrapper } from "@/lib/types";
+import type { CmcRefusal, DrillResult, ExposureResult, OutageKind, RwaAsset, Verdict, WatchlistItem, Wrapper } from "@/lib/types";
 import { EvidenceDrawer } from "./EvidenceDrawer";
 import { CountCards, OutcomeBadge } from "./OutcomeSummary";
 
@@ -32,6 +32,13 @@ const profiles: Record<ChainProfile, { label: string; chains: string[]; descript
     chains: ["ethereum"],
     description: "Restricts alternatives to Ethereum mainnet.",
   },
+};
+
+const exposureVerdictOrder: Record<Verdict, number> = {
+  none: 0,
+  unknown: 1,
+  alternative: 2,
+  unaffected: 3,
 };
 
 const storageKey = "wrapdrill.settings.v2";
@@ -180,6 +187,10 @@ export default function WrapDrillApp() {
 
   const issuerOptions = useMemo(() => issuerOptionsFor(assets), [assets]);
   const chainOptions = useMemo(() => chainOptionsFor(assets), [assets]);
+  const orderedExposures = useMemo(
+    () => [...(result?.exposures ?? [])].sort((left, right) => exposureVerdictOrder[left.verdict] - exposureVerdictOrder[right.verdict]),
+    [result],
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -478,7 +489,7 @@ export default function WrapDrillApp() {
               </div>
               <CountCards before={result.before} after={result.after} />
               <div className="exposure-table" role="group" aria-label="Exposure drill results">
-                {result.exposures.map((exposure) => {
+                {orderedExposures.map((exposure) => {
                   const asset = assets.find((candidate) => candidate.rwaId === exposure.item.rwaId);
                   return (
                     <button
