@@ -8,7 +8,7 @@ const MAX_BODY_BYTES = 10_000;
 const MAX_ALLOWED_CHAINS = 32;
 const MAX_CHAIN_LENGTH = 64;
 const MAX_OUTAGE_ID_LENGTH = 128;
-const DEFAULT_ALLOWED_CHAINS = ["ethereum", "arbitrum", "base", "polygon", "bsc", "solana", "hyperliquid"];
+const DEFAULT_ALLOWED_CHAINS = ["ethereum", "arbitrum", "base", "polygon", "bnb", "bsc", "solana", "hyperliquid"];
 
 interface DrillRequestBody {
   watchlist?: WatchlistItem[];
